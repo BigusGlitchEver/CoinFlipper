@@ -39,6 +39,9 @@ local SOURCES = {
   "data/flip_items.lua",
   "data/coin_tiers.lua",
   "helpers/probability.lua",
+  "states/game/boss.lua",
+  "states/game/overlays.lua",
+  "states/game/card_effects.lua",
 }
 
 function M.run()
@@ -756,6 +759,73 @@ function M.run()
   check(c, "9f snap: arc drops across threshold (>= 80px)",
     (a_below - a_above) >= 80,
     string.format("below=%.2f above=%.2f", a_below, a_above))
+
+  -- ---------- (Boss fight) ----------
+  print("\n[boss] Boss AI timer + tug-of-war race + score multiplier:")
+  local Boss = require("states.game.boss")
+
+  -- Derived flip value: floor(20000 * (19/6)/300 + 0.5) = 211. Never hand-tuned.
+  check(c, "boss flipValue derived == 211", Boss.flipValue() == 211,
+    "flipValue=" .. tostring(Boss.flipValue()))
+
+  -- onFightStart seeds race state from the current run.
+  local bg = { runMarbles = 1234 }
+  Boss.onFightStart(bg)
+  check(c, "boss onFightStart: bossMarbles == 0",        bg.bossMarbles == 0)
+  check(c, "boss onFightStart: player base recorded",    bg.bossPlayerBase == 1234)
+  check(c, "boss onFightStart: scoreMult == 3",          bg.bossScoreMult == 3)
+  check(c, "boss onFightStart: first interval == 3s",    bg.bossTimer == 3)
+
+  -- A full first interval fires one boss flip and advances the sequence (→4s).
+  Boss.update(bg, 3.0)
+  check(c, "boss update: one flip scores flipValue",     bg.bossMarbles == 211)
+  check(c, "boss update: seq advances to index 2 (4s)",  bg.bossTimer == 4)
+
+  -- A sub-interval tick does not fire.
+  local bossBefore = bg.bossMarbles
+  Boss.update(bg, 1.0)
+  check(c, "boss update: partial tick does not score",   bg.bossMarbles == bossBefore)
+
+  -- playerScore measures points earned since the fight began.
+  bg.runMarbles = 1234 + 500
+  check(c, "boss playerScore == run delta since fight start",
+    Boss.playerScore(bg) == 500)
+
+  -- check(): nil mid-fight, then resolves when a side reaches BOSS_TARGET.
+  check(c, "boss check: nil while both below target",    Boss.check(bg) == nil)
+  bg.bossMarbles = 20000
+  check(c, "boss check: boss wins at target",            Boss.check(bg) == "boss")
+  bg.bossMarbles = 0
+  bg.runMarbles  = bg.bossPlayerBase + 20000
+  check(c, "boss check: player wins at target",          Boss.check(bg) == "player")
+  bg.bossMarbles = 20000
+  check(c, "boss check: simultaneous reach favours player", Boss.check(bg) == "player")
+
+  -- bossScoreMult flows into resolveFlip gain: red(3) * tier0(1) * mult1 *
+  -- chain1 * bossMult(3) = 9. Reuse the controlled single-zone fixture.
+  local realZonesB = L.zones
+  local bxB, byB   = L.boardX, L.boardY
+  L.zones = { { x = bxB + 110, y = byB + 110, w = 40, h = 40, points = 3, color = {0,0,0} } }
+  local bCoinB = require("entities.coin")(0, 0, 14)
+  Game.marbles, Game.floorMarbles, Game.runMarbles, Game.multiplier = 0, 0, 0, 1
+  Game.bossScoreMult = 3
+  local rzone, rgain = Game._resolveFlip(Game, bCoinB, bxB + 130, byB + 130, 0)
+  check(c, "boss scoreMult triples gain (red 3 -> 9)",
+    rzone == "red" and rgain == 9, "gain=" .. tostring(rgain))
+  Game.bossScoreMult = 1
+  L.zones = realZonesB
+
+  -- Integration: challenging the boss from the prompt must enter boss_fight
+  -- without error (regression guard for the loadFloorBoard call-order bug).
+  -- CHALLENGE is the left button of the prompt's two-button box (219,408,175,38).
+  Game:enter(nil, "Grandma")
+  Game.floor      = 3
+  Game.runMarbles = 777
+  Game.runState   = "boss_prompt"
+  Game:mousepressed(306, 427, 1)
+  check(c, "boss prompt CHALLENGE -> boss_fight", Game.runState == "boss_fight")
+  check(c, "boss fight: player base captured from run", Game.bossPlayerBase == 777)
+  check(c, "boss fight: board scattered",               #Game.coins >= 1)
 
   print("")
   print(string.format("RESULT: %d passed, %d failed", c.pass, c.fail))

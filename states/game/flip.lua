@@ -140,8 +140,9 @@ local function resolveFlip(self, coin, landingX, landingY, depth)
   local bx, by    = L.boardX, L.boardY
   local bw, bh    = L.boardW, L.boardH
   local tierMult  = Tiers[(coin.tier or 0) + 1].mult
-  local chainMult = CHAIN_BONUS[depth or 0] or 1
-  local scoreMult = coin.scoreMult or 1  -- golden bonus coins are worth 5x
+  local chainMult = (CHAIN_BONUS[depth or 0] or 1) * (self.cursedChainMult or 1)
+  -- bossScoreMult (default 1) makes every point worth more during the boss fight.
+  local scoreMult = (coin.scoreMult or 1) * (self.bossScoreMult or 1)  -- golden coins are 5x
   local cr        = coin.radius  -- edge-based offset
 
   -- Off-board: full miss, chain resets.
@@ -149,6 +150,11 @@ local function resolveFlip(self, coin, landingX, landingY, depth)
      landingY < by or landingY > by + bh then
     if coin.tier < 3 then coin.tier = coin.tier + 1 end
     self.multiplier = 1
+    -- Safety Net: refund the flip on the first miss.
+    if (self.safetyNetCharges or 0) > 0 then
+      self.safetyNetCharges = self.safetyNetCharges - 1
+      self.flipsLeft = (self.flipsLeft or 0) + 1
+    end
     return "off_board_miss", 0
   end
 
@@ -162,6 +168,11 @@ local function resolveFlip(self, coin, landingX, landingY, depth)
     if landingX >= z.x - cr and landingX <= z.x + z.w + cr and
        landingY >= z.y - cr and landingY <= z.y + z.h + cr then
       local gain = max(1, floor(z.points * tierMult * self.multiplier * chainMult * scoreMult))
+      -- Double Down: consumed on the first scoring hit this floor.
+      if self.doubleNextFlip then
+        gain = gain * 2
+        self.doubleNextFlip = false
+      end
       self.marbles      = self.marbles + gain
       self.floorMarbles = (self.floorMarbles or 0) + gain
       self.runMarbles   = (self.runMarbles   or 0) + gain
@@ -172,6 +183,11 @@ local function resolveFlip(self, coin, landingX, landingY, depth)
 
   -- White outer strip / dead zone: on-board but no score. Coin stays live.
   if coin.tier < 3 then coin.tier = coin.tier + 1 end
+  -- Safety Net: refund the flip on the first miss.
+  if (self.safetyNetCharges or 0) > 0 then
+    self.safetyNetCharges = self.safetyNetCharges - 1
+    self.flipsLeft = (self.flipsLeft or 0) + 1
+  end
   return "white_miss", 0
 end
 M.resolveFlip = resolveFlip

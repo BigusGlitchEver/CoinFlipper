@@ -8,8 +8,12 @@ return {
   cost     = 100,
   rarity   = 'uncommon',
   text     = 'Get one free reflip on this floor.',
-  -- Sidebar / selection panel visual
   cardType = 'bicycle',
   rank     = 'A',
   suit     = 'diamond',
+
+  -- Grants one charge; flip.lua refunds the flip cost on the first miss.
+  onApply = function(self, _L)
+    self.safetyNetCharges = 1
+  end,
 }

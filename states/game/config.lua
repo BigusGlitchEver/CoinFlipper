@@ -118,6 +118,17 @@ M.NEXT_ARROW_W = 26
 M.NEXT_ARROW_H = 26
 M.NUM_FLOORS          = 3
 M.POINTS              = { red = 3, yellow = 2, blue = 1 }  -- zone point values
+
+-- ---------- Boss fight ----------
+-- After floor 3 the player may challenge the house boss in a tug-of-war race.
+-- Both sides race to fill their half of the same progress bar; first to
+-- BOSS_TARGET points wins. The boss scores on a fixed repeating interval
+-- sequence; its per-flip value is DERIVED so it reaches BOSS_TARGET in
+-- BOSS_FILL_SECONDS (see boss.lua) — never hand-tuned.
+M.BOSS_TARGET       = 20000   -- points-to-win for each side (extrapolated "floor 4")
+M.BOSS_FILL_SECONDS = 300     -- the boss reaches BOSS_TARGET in this many seconds (5 min)
+M.BOSS_SEQ          = { 3, 4, 3, 2, 4, 3 }  -- boss flip interval pattern (seconds), wraps
+M.BOSS_SCORE_MULT   = 3       -- player scoring is worth this much more during the boss fight
 M.CHAIN_BONUS         = { [0] = 1, [1] = 2, [2] = 10, [3] = 100 }
 M.MIN_BOARD_COINS     = 6    -- replenish below this
 M.TARGET_BOARD_COINS  = 8    -- replenish up to this

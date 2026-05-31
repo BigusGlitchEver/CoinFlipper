@@ -19,7 +19,7 @@ local BIKE_ICONBG = rgb(0xf5, 0xe8, 0xd0)  -- #f5e8d0 darker left box
 -- Monster palette
 local MON_BG      = rgb(0xf0, 0xfa, 0xee)  -- #f0faee light green body
 local MON_BORDER  = rgb(0x3a, 0x8a, 0x3a)  -- #3a8a3a dark green
-local MON_ICONBG  = rgb(0x1a, 0x4a, 0x1a)  -- #1a4a1a very dark green box
+local MON_ICONBG  = rgb(0x9a, 0xd4, 0x90)  -- #9ad490 light green icon box
 -- Suit colors
 local SUIT_HEART   = rgb(0xb2, 0x22, 0x22)  -- #b22222 red
 local SUIT_DIAMOND = rgb(0xcc, 0x66, 0x00)  -- #cc6600 orange

@@ -118,6 +118,49 @@ tumble — no animation frames, which suits the hand-drawn-asset pipeline.
 - **One currency: Marbles.** Run Marbles and global Marbles are the same.
   Losing a boss flip costs the run's Marbles; the global bank is untouched.
 
+## Coding Standards — non-negotiable
+
+**File length cap: 300 lines.** If a file exceeds this, split it. No exceptions.
+The existing submodule pattern under `states/game/` is the reference: one file
+per concern (`flip.lua`, `spawn.lua`, `render_hud.lua`, etc.).
+
+**One concern per file.**
+- State orchestrators (`states/game.lua`) route input, sequence phases, and call
+  submodules — they do NOT contain scoring math, rendering, or spawn logic.
+- Submodules do work; they do not orchestrate each other directly.
+- If a file both drives logic AND draws UI, that is a split signal.
+
+**Logic lives with its data.**
+- Card effects belong in the card's own file (`data/cards/<id>.lua`) as an
+  `onApply(self, L)` function. The dispatcher (`card_effects.lua`) only loops and
+  calls — it never contains per-card logic.
+- Follow this same pattern for any future data-driven system: coin item
+  personalities, board modifiers, boss effects. The data file owns the behavior;
+  the coordinator just calls it.
+
+**Thin coordinators.**
+- A coordinator file that aggregates calls from other modules should be ~20–30
+  lines. If it grows, logic has leaked in and needs to move back to its owner.
+
+**Effect flags on `self`, never globals.**
+- Per-floor state (`doubleNextFlip`, `safetyNetCharges`, `cursedChainMult`) lives
+  on the game state table so it resets cleanly each floor and is trivially testable.
+- Module-level variables in submodules are for constants and pre-allocated
+  geometry only — never mutable game state.
+
+**Data layer stays pure.**
+- Files under `data/` may hold functions (e.g. `onApply`) but must NOT
+  `require` from `states/`. If they need layout or state values, those are
+  passed in as parameters. This keeps the data layer loadable in isolation
+  (critical for the smoke test harness).
+
+**Run smoke tests after every logic change.**
+```
+& "C:\Program Files\LOVE\lovec.exe" "C:\Users\shmoo\OneDrive\Documents\GitHub\CoinFlipper" --test
+```
+All 158 tests must stay green. If a change breaks tests, fix the tests OR the
+code — do not skip or delete tests to make them pass.
+
 ## Conventions
 
 - One class/state per file. `states/` for screens, `entities/` for game objects,

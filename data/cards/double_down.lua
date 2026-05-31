@@ -8,8 +8,12 @@ return {
   cost     = 50,
   rarity   = 'common',
   text     = 'The next flip is worth 2x Marbles.',
-  -- Sidebar / selection panel visual
   cardType = 'bicycle',
   rank     = '7',
   suit     = 'heart',
+
+  -- Sets a one-shot flag; flip.lua doubles the gain then clears it.
+  onApply = function(self, _L)
+    self.doubleNextFlip = true
+  end,
 }

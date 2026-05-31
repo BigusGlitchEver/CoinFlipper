@@ -33,6 +33,8 @@ local COLOR_CARD_VALUE  = C.COLOR_CARD_VALUE
 local COLOR_MULT_GOLD   = C.COLOR_MULT_GOLD
 local COLOR_BAR_BG      = C.COLOR_BAR_BG
 local COLOR_BAR_FILL    = C.COLOR_BAR_FILL
+local BOSS_TARGET       = C.BOSS_TARGET
+local BOSS_BAR_COL      = { 0.80, 0.22, 0.18 }   -- boss side of the tug-of-war (red)
 local FLOOR_THRESHOLDS  = C.FLOOR_THRESHOLDS
 local NUM_FLOORS        = C.NUM_FLOORS
 local PREVIEW_BTN_H     = C.PREVIEW_BTN_H
@@ -43,6 +45,47 @@ local NEXT_ARROW_H      = C.NEXT_ARROW_H
 local abs               = math.abs
 
 local M = {}
+
+-- Boss-fight tug-of-war, drawn in place of the normal floor-progress fill.
+-- Both sides race to the centre: the player fills the left half by scoring,
+-- the boss fills the right half on its timer. First to BOSS_TARGET wins.
+local function drawTugOfWar(self, barX, barY, barW, barH)
+  local half   = barW * 0.5
+  local centre = barX + half
+  local pScore = (self.runMarbles or 0) - (self.bossPlayerBase or 0)
+  if pScore < 0 then pScore = 0 end
+  local pFrac = math.min(pScore / BOSS_TARGET, 1)
+  local bFrac = math.min((self.bossMarbles or 0) / BOSS_TARGET, 1)
+
+  -- Track background.
+  lg.setColor(COLOR_BAR_BG[1], COLOR_BAR_BG[2], COLOR_BAR_BG[3])
+  lg.rectangle("fill", barX, barY, barW, barH, 5, 5)
+  -- Player fill grows rightward from the left edge.
+  local pw = floor(half * pFrac)
+  if pw > 0 then
+    lg.setColor(COLOR_BAR_FILL[1], COLOR_BAR_FILL[2], COLOR_BAR_FILL[3])
+    lg.rectangle("fill", barX, barY, pw, barH, 5, 5)
+  end
+  -- Boss fill grows leftward from the right edge.
+  local bw = floor(half * bFrac)
+  if bw > 0 then
+    lg.setColor(BOSS_BAR_COL[1], BOSS_BAR_COL[2], BOSS_BAR_COL[3])
+    lg.rectangle("fill", barX + barW - bw, barY, bw, barH, 5, 5)
+  end
+  -- Centre line (the finish for both sides) + border.
+  lg.setColor(0.20, 0.15, 0.05)
+  lg.setLineWidth(2)
+  lg.line(centre, barY - 2, centre, barY + barH + 2)
+  lg.setColor(COLOR_CARD_BORDER[1], COLOR_CARD_BORDER[2], COLOR_CARD_BORDER[3], 0.55)
+  lg.setLineWidth(1)
+  lg.rectangle("line", barX, barY, barW, barH, 5, 5)
+  -- YOU / BOSS labels above the bar.
+  lg.setFont(F.SMALL)
+  lg.setColor(COLOR_BAR_FILL[1], COLOR_BAR_FILL[2], COLOR_BAR_FILL[3])
+  lg.print("YOU", barX, barY - 16)
+  lg.setColor(BOSS_BAR_COL[1], BOSS_BAR_COL[2], BOSS_BAR_COL[3])
+  lg.printf("BOSS", barX, barY - 16, barW, "right")
+end
 
 function M.draw(self)
   -- Warm parchment panel background.
@@ -96,6 +139,9 @@ function M.draw(self)
   local barY   = cy + 82
   local barW   = cw - 32
   local barH   = 14
+  if self.runState == "boss_fight" then
+    drawTugOfWar(self, barX, barY, barW, barH)
+  else
   local thresh = FLOOR_THRESHOLDS[self.floor] or 1
   local frac   = math.min((self.floorMarbles or 0) / thresh, 1)
   lg.setColor(COLOR_BAR_BG[1], COLOR_BAR_BG[2], COLOR_BAR_BG[3])
@@ -127,6 +173,7 @@ function M.draw(self)
     lg.setColor(0.18, 0.10, 0.02)
     lg.setLineWidth(1.5)
     lg.circle("line", sCX, sCY, 9)
+  end
   end
   local mScale = 1.0
   if self.multBounce > 0 then

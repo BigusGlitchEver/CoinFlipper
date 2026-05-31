@@ -28,13 +28,12 @@ local MarbleEvent = require("states.game.marble_event")
 local CardPanel   = require("ui.card_panel")
 local CardsSelect = require("states.game.cards_select")
 local Cards       = require("states.game.cards")
+local CardEffects = require("states.game.card_effects")
+local Overlays    = require("states.game.overlays")
+local Boss        = require("states.game.boss")
 
 local lg    = love.graphics
 local lm    = love.mouse
-local floor = math.floor
-local min   = math.min
-local max   = math.max
-local sin   = math.sin
 
 local TOOL_CIRCLE      = C.TOOL_CIRCLE
 local TOOL_TRIANGLE    = C.TOOL_TRIANGLE
@@ -49,44 +48,9 @@ local NEXT_ARROW_Y = C.NEXT_ARROW_Y
 local NEXT_ARROW_W = C.NEXT_ARROW_W
 local NEXT_ARROW_H = C.NEXT_ARROW_H
 
--- Overlay geometry (fixed 800 × 600 window).
-local OVL_X, OVL_Y, OVL_W, OVL_H   = 180, 95,  440, 230
-local PRI_X, PRI_Y, PRI_W, PRI_H    = 315, 263, 170, 42   -- primary action btn (between/win)
-local SEC_X, SEC_Y, SEC_W, SEC_H    = 180, 340, 440, 120  -- "play again?" box (win only)
-local YEA_X, YEA_Y, YEA_W, YEA_H   = 219, 408, 175, 38   -- "You Betcha!" btn
-local NAH_X, NAH_Y, NAH_W, NAH_H   = 406, 408, 175, 38   -- "Nah" btn
-
--- DEBUG floor-jump arrows (bottom-right of the board). ◄ = previous floor
--- layout, ► = win the current stage (shows the clear/win screen).
-local DBG_W, DBG_H = 30, 26
-local DBG_PREV_X, DBG_PREV_Y = 705, 566
-local DBG_NEXT_X, DBG_NEXT_Y = 742, 566
-
--- Shared palette for overlays.
-local OVL_BG       = { 0.12, 0.10, 0.08, 0.93 }
-local OVL_BORDER   = { 0.70, 0.55, 0.20, 1.00 }
-local OVL_TITLE_WIN  = { 0.92, 0.80, 0.20 }
-local OVL_TITLE_LOSE = { 0.85, 0.22, 0.18 }
-local OVL_TITLE_NEXT = { 0.30, 0.80, 0.45 }
-local OVL_TEXT     = { 0.90, 0.88, 0.84 }
-local OVL_DIM      = { 0.60, 0.58, 0.54 }
-local BTN_PRI_BG   = { 0.22, 0.58, 0.22 }
-local BTN_PRI_HL   = { 0.30, 0.75, 0.30 }
-local BTN_SEC_BG   = { 0.28, 0.28, 0.28 }
-local BTN_NEG_BG   = { 0.50, 0.18, 0.14 }
-local BTN_TEXT     = { 1.00, 1.00, 1.00 }
-
-local function commaNum(n)
-  local s = tostring(floor(n or 0))
-  local result, i = "", #s
-  while i > 0 do
-    local from = max(1, i - 2)
-    result = s:sub(from, i) .. result
-    if from > 1 then result = "," .. result end
-    i = from - 1
-  end
-  return result
-end
+-- Overlay geometry, palette, and button drawing now live in
+-- states/game/overlays.lua. The debug floor-jump arrow hit-test rects are
+-- exposed by that module (O.DBG_*) so input routing below can reuse them.
 
 -- Headless smoke tests (`lovec . --test`) drive Game:enter + clicks + update
 -- directly, expecting immediate play with no overlay gating. Detect that mode
@@ -121,39 +85,23 @@ end
 local function setRunState(self, state)
   self.runState = state
   lm.setVisible(state ~= "playing")
-  if state == "win" then
+  -- Conquering the house (and banking the run) now happens ONLY by beating the
+  -- boss. boss_lose forfeits the run; the legacy "win" path is no longer reached
+  -- (floor 3 routes to boss_prompt) but is kept harmless for safety.
+  if state == "boss_win" then
     if Services.bank then Services.bank:deposit(self.runMarbles or 0) end
     Map.markConquered(self.houseName)
   end
 end
 
--- Advances past a cleared floor: clearing floor 3 ends the run (win screen),
--- any earlier floor shows the floor-clear screen.
+-- Advances past a cleared floor: clearing floor 3 opens the boss challenge
+-- prompt; any earlier floor shows the floor-clear screen.
 local function advanceStage(self)
   if self.floor >= NUM_FLOORS then
-    setRunState(self, "win")
+    setRunState(self, "boss_prompt")
   else
     setRunState(self, "between")
   end
-end
-
--- DEBUG: draw the two floor-jump arrow buttons in the board's bottom-right.
-local function drawDebugArrows()
-  lg.setFont(F.SMALL)
-  lg.setColor(1, 1, 1, 0.45)
-  lg.printf("DEBUG FLOOR", DBG_PREV_X - 60, DBG_PREV_Y - 14, DBG_W + 127, "right")
-  -- ◄ previous
-  lg.setColor(0, 0, 0, 0.40)
-  lg.rectangle("fill", DBG_PREV_X, DBG_PREV_Y, DBG_W, DBG_H, 4, 4)
-  lg.setColor(1, 1, 1, 0.85)
-  local pcx, pcy = DBG_PREV_X + DBG_W * 0.5, DBG_PREV_Y + DBG_H * 0.5
-  lg.polygon("fill", pcx + 6, pcy - 7, pcx + 6, pcy + 7, pcx - 7, pcy)
-  -- ► next (= win current stage)
-  lg.setColor(0, 0, 0, 0.40)
-  lg.rectangle("fill", DBG_NEXT_X, DBG_NEXT_Y, DBG_W, DBG_H, 4, 4)
-  lg.setColor(1, 1, 1, 0.85)
-  local ncx, ncy = DBG_NEXT_X + DBG_W * 0.5, DBG_NEXT_Y + DBG_H * 0.5
-  lg.polygon("fill", ncx - 6, ncy - 7, ncx - 6, ncy + 7, ncx + 7, ncy)
 end
 
 -- DEBUG: reset the board for a fresh floor (used by the prev-floor arrow).
@@ -163,6 +111,21 @@ local function loadFloorBoard(self)
   local houses = HOUSE_FLOORS[(self.houseName or ""):lower()] or HOUSE_FLOORS.grandma
   local path   = houses[self.floor] or houses[#houses]
   L.loadBoard(require(path))
+end
+
+-- Begins the boss fight on the current (floor 3) board: a fresh board of coins,
+-- the boss timer reset, unlimited flips. The player keeps their accumulated
+-- runMarbles; Boss.onFightStart records that as the race baseline. Declared
+-- after loadFloorBoard since it calls it (Lua locals must precede their use).
+local function enterBossFight(self)
+  loadFloorBoard(self)
+  self.coins      = Spawn.scatterBoard()
+  self.multiplier = 1
+  self.hotStreak  = 0
+  self.bonusReady = false
+  MarbleEvent.onFloorStart()
+  Boss.onFightStart(self)
+  setRunState(self, "boss_fight")
 end
 
 local function resetFloor(self)
@@ -185,23 +148,6 @@ local function resetFloor(self)
   end
 end
 
--- Draws a rounded-rect button and returns whether the mouse is over it.
-local function drawBtn(x, y, w, h, bgColor, label, font, mx, my)
-  local hovered = mx >= x and mx <= x + w and my >= y and my <= y + h
-  local c = hovered and BTN_PRI_HL or bgColor
-  lg.setColor(c[1], c[2], c[3])
-  lg.rectangle("fill", x, y, w, h, 7, 7)
-  lg.setColor(OVL_BORDER[1], OVL_BORDER[2], OVL_BORDER[3], 0.60)
-  lg.setLineWidth(1.5)
-  lg.rectangle("line", x, y, w, h, 7, 7)
-  lg.setFont(font)
-  local tw = font:getWidth(label)
-  local th = font:getHeight()
-  lg.setColor(BTN_TEXT[1], BTN_TEXT[2], BTN_TEXT[3])
-  lg.print(label, x + floor((w - tw) * 0.5), y + floor((h - th) * 0.5))
-  return hovered
-end
-
 -- Clears and repopulates the sidebar CardPanel from Cards.activeDefs.
 -- Called once the selecting phase's slide-out animation completes.
 local function rebuildCardPanel(self)
@@ -220,6 +166,8 @@ local function rebuildCardPanel(self)
       })
     end
   end
+  -- Apply card effects now that the floor is starting.
+  CardEffects.apply(self)
 end
 
 function Game:enter(prev, houseName)
@@ -232,6 +180,8 @@ function Game:enter(prev, houseName)
   self.runState      = "playing"
   self.flipsLeft     = FLIPS_PER_FLOOR
   self.floorTargetMet = false
+  self.bossScoreMult  = 1   -- 1 during normal play; raised by Boss.onFightStart
+  self.bossMarbles    = 0
 
   L.rebuild()
   loadFloorBoard(self)
@@ -342,8 +292,11 @@ function Game:update(dt)
     return
   end
 
-  -- Freeze gameplay when an overlay is showing.
-  if self.runState ~= "playing" then return end
+  -- Freeze gameplay when an overlay is showing. Both normal play and the boss
+  -- fight run the same per-frame board simulation below; only the end-condition
+  -- differs (floor target + flip budget vs. the tug-of-war race).
+  local rs = self.runState
+  if rs ~= "playing" and rs ~= "boss_fight" then return end
 
   self:_refreshHover()
   for i = 1, #self.coins do self.coins[i]:update(dt) end
@@ -367,6 +320,19 @@ function Game:update(dt)
   if self.scoreFlash  > 0 then self.scoreFlash  = self.scoreFlash  - dt end
   if self.bonusFlash  > 0 then self.bonusFlash  = self.bonusFlash  - dt end
   if self.cardPanel then self.cardPanel:update(dt) end
+
+  -- ── Boss fight: unlimited flips (board kept stocked), boss timer, race ──
+  if rs == "boss_fight" then
+    Spawn.replenishCoins(self)
+    Boss.update(self, dt)
+    local outcome = Boss.check(self)
+    if outcome == "player" then
+      setRunState(self, "boss_win")
+    elseif outcome == "boss" then
+      setRunState(self, "boss_lose")
+    end
+    return
+  end
 
   -- Floor target: once reached, just flag it. This surfaces the green
   -- "progress to next floor" arrow on the progress bar but keeps play going —
@@ -399,73 +365,6 @@ function Game:update(dt)
   end
 end
 
-function Game:drawOverlay()
-  local mx, my = lm.getPosition()
-  local rs = self.runState
-  F.ensure()
-
-  -- Dim the whole screen.
-  lg.setColor(0, 0, 0, 0.55)
-  lg.rectangle("fill", 0, 0, L.W, L.H)
-
-  -- ── Main info box ────────────────────────────────────────────────────
-  lg.setColor(OVL_BG[1], OVL_BG[2], OVL_BG[3], OVL_BG[4])
-  lg.rectangle("fill", OVL_X, OVL_Y, OVL_W, OVL_H, 10, 10)
-  lg.setColor(OVL_BORDER[1], OVL_BORDER[2], OVL_BORDER[3])
-  lg.setLineWidth(2.5)
-  lg.rectangle("line", OVL_X, OVL_Y, OVL_W, OVL_H, 10, 10)
-
-  local titleColor, titleText, bodyLine1, bodyLine2
-  if rs == "win" then
-    titleColor = OVL_TITLE_WIN
-    titleText  = "YOU WIN THE HOUSE!"
-    bodyLine1  = "All " .. NUM_FLOORS .. " floors cleared!"
-    bodyLine2  = commaNum(self.runMarbles) .. " marbles banked."
-  elseif rs == "lose" then
-    titleColor = OVL_TITLE_LOSE
-    titleText  = "YOU LOSE"
-    bodyLine1  = "Out of coins before the target!"
-    bodyLine2  = "You earned " .. commaNum(self.runMarbles) .. " marbles."
-  else -- between
-    titleColor = OVL_TITLE_NEXT
-    titleText  = "FLOOR " .. self.floor .. " CLEAR!"
-    bodyLine1  = "Floor " .. self.floor .. " target reached."
-    bodyLine2  = "Total so far: " .. commaNum(self.runMarbles) .. " marbles."
-  end
-
-  lg.setFont(F.LARGE)
-  lg.setColor(titleColor[1], titleColor[2], titleColor[3])
-  local tw = F.LARGE:getWidth(titleText)
-  lg.print(titleText, OVL_X + floor((OVL_W - tw) * 0.5), OVL_Y + 22)
-
-  lg.setFont(F.MEDIUM)
-  lg.setColor(OVL_TEXT[1], OVL_TEXT[2], OVL_TEXT[3])
-  lg.printf(bodyLine1, OVL_X + 20, OVL_Y + 90,  OVL_W - 40, "center")
-  lg.printf(bodyLine2, OVL_X + 20, OVL_Y + 118, OVL_W - 40, "center")
-
-  if rs == "between" then
-    -- Floor 1 or 2 cleared: just continue, no play-again prompt.
-    drawBtn(PRI_X, PRI_Y, PRI_W, PRI_H, BTN_PRI_BG, "NEXT FLOOR", F.MEDIUM, mx, my)
-
-  else  -- "win" (floor 3 cleared) OR "lose": offer to play the house again.
-    -- ── "Play again?" box ────────────────────────────────────────────
-    lg.setColor(OVL_BG[1], OVL_BG[2], OVL_BG[3], OVL_BG[4])
-    lg.rectangle("fill", SEC_X, SEC_Y, SEC_W, SEC_H, 10, 10)
-    lg.setColor(OVL_BORDER[1], OVL_BORDER[2], OVL_BORDER[3], 0.60)
-    lg.setLineWidth(1.5)
-    lg.rectangle("line", SEC_X, SEC_Y, SEC_W, SEC_H, 10, 10)
-
-    lg.setFont(F.MEDIUM)
-    lg.setColor(OVL_DIM[1], OVL_DIM[2], OVL_DIM[3])
-    lg.printf("Play this house again?", SEC_X, SEC_Y + 18, SEC_W, "center")
-
-    drawBtn(YEA_X, YEA_Y, YEA_W, YEA_H, BTN_PRI_BG, "You Betcha!", F.MEDIUM, mx, my)
-    drawBtn(NAH_X, NAH_Y, NAH_W, NAH_H, BTN_NEG_BG, "Nah",         F.MEDIUM, mx, my)
-  end
-
-  lg.setColor(1, 1, 1, 1)
-end
-
 function Game:draw()
   -- Background.
   lg.setColor(COLOR_BG)
@@ -474,12 +373,13 @@ function Game:draw()
   RenderHud.draw(self)
   RenderBoard.draw(self)
   MarbleEvent.draw(self)
-  if self.runState == "playing" then
-    drawDebugArrows()
-  elseif self.runState == "selecting" then
+  local rs = self.runState
+  if rs == "playing" or rs == "boss_fight" then
+    Overlays.drawDebugArrows()
+  elseif rs == "selecting" then
     CardsSelect.draw(self)
   else
-    self:drawOverlay()
+    Overlays.draw(self)
   end
   lg.setColor(1, 1, 1, 1)
 end
@@ -496,47 +396,40 @@ function Game:mousepressed(x, y, button)
   end
 
   -- ── Overlay click handling ────────────────────────────────────────────
+  -- Any state that is not active play is an overlay; its buttons map to action
+  -- tokens (geometry lives in overlays.lua) which we dispatch to state changes.
   local rs = self.runState
-  if rs and rs ~= "playing" then
-    if rs == "between" then
-      -- NEXT FLOOR button.
-      if x >= PRI_X and x <= PRI_X + PRI_W and y >= PRI_Y and y <= PRI_Y + PRI_H then
-        self.floor = self.floor + 1
-        resetFloor(self)
-        return
-      end
-
-    else  -- "win" or "lose": play-again choice
-      -- "You Betcha!" — restart this house from floor 1.
-      if x >= YEA_X and x <= YEA_X + YEA_W and y >= YEA_Y and y <= YEA_Y + YEA_H then
-        Game:enter(nil, self.houseName)
-        return
-      end
-      -- "Nah" — go back to the map.
-      if x >= NAH_X and x <= NAH_X + NAH_W and y >= NAH_Y and y <= NAH_Y + NAH_H then
-        StateMachine.switch("map")
-        return
-      end
+  if rs ~= "playing" and rs ~= "boss_fight" then
+    local action = Overlays.hitTest(self, x, y)
+    if action == "next_floor" then
+      self.floor = self.floor + 1
+      resetFloor(self)
+    elseif action == "challenge_boss" then
+      enterBossFight(self)
+    elseif action == "decline_boss" then
+      -- Take the winnings and leave: bank the run, house stays unconquered.
+      if Services.bank then Services.bank:deposit(self.runMarbles or 0) end
+      StateMachine.switch("map")
+    elseif action == "play_again" then
+      Game:enter(nil, self.houseName)
+    elseif action == "to_map" then
+      StateMachine.switch("map")
     end
-    return  -- eat all other clicks while overlay is up
+    return  -- eat all clicks while an overlay is up
   end
 
   -- ── Special Marble Event: click the rolling marble to burst it ────────
   if MarbleEvent.click(self, x, y) then return end
 
   -- ── DEBUG floor-jump arrows ───────────────────────────────────────────
-  -- ► wins the current stage; ◄ jumps back to the previous floor's layout.
-  if x >= DBG_NEXT_X and x <= DBG_NEXT_X + DBG_W
-     and y >= DBG_NEXT_Y and y <= DBG_NEXT_Y + DBG_H then
-    if self.floor >= NUM_FLOORS then
-      setRunState(self, "win")
-    else
-      setRunState(self, "between")
-    end
+  -- ► advances the current stage (floor 3 → boss prompt); ◄ jumps back a floor.
+  if x >= Overlays.DBG_NEXT_X and x <= Overlays.DBG_NEXT_X + Overlays.DBG_W
+     and y >= Overlays.DBG_NEXT_Y and y <= Overlays.DBG_NEXT_Y + Overlays.DBG_H then
+    advanceStage(self)
     return
   end
-  if x >= DBG_PREV_X and x <= DBG_PREV_X + DBG_W
-     and y >= DBG_PREV_Y and y <= DBG_PREV_Y + DBG_H then
+  if x >= Overlays.DBG_PREV_X and x <= Overlays.DBG_PREV_X + Overlays.DBG_W
+     and y >= Overlays.DBG_PREV_Y and y <= Overlays.DBG_PREV_Y + Overlays.DBG_H then
     if self.floor > 1 then self.floor = self.floor - 1 end
     resetFloor(self)
     return
@@ -561,8 +454,11 @@ function Game:mousepressed(x, y, button)
   self.toolX, self.toolY = x, y
   self:_refreshHover()
   if not self.armedDotX then return end              -- no coin in contact
-  if (self.flipsLeft or 0) <= 0 then return end       -- out of shots
-  self.flipsLeft = self.flipsLeft - 1
+  -- Boss fight has no flip budget; normal floors spend a shot per flip.
+  if rs ~= "boss_fight" then
+    if (self.flipsLeft or 0) <= 0 then return end     -- out of shots
+    self.flipsLeft = self.flipsLeft - 1
+  end
   Flip._fireFlip(self, self.hoveredCoin, self.armedDotX, self.armedDotY, 0)
 end
 
