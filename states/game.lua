@@ -25,8 +25,9 @@ local Spawn      = require("states.game.spawn")
 local RenderHud  = require("states.game.render_hud")
 local RenderBoard = require("states.game.render_board")
 local MarbleEvent = require("states.game.marble_event")
-local CardPanel  = require("ui.card_panel")
+local CardPanel   = require("ui.card_panel")
 local CardsSelect = require("states.game.cards_select")
+local Cards       = require("states.game.cards")
 
 local lg    = love.graphics
 local lm    = love.mouse
@@ -201,6 +202,26 @@ local function drawBtn(x, y, w, h, bgColor, label, font, mx, my)
   return hovered
 end
 
+-- Clears and repopulates the sidebar CardPanel from Cards.activeDefs.
+-- Called once the selecting phase's slide-out animation completes.
+local function rebuildCardPanel(self)
+  local panel = self.cardPanel
+  for i = #panel.cards, 1, -1 do panel.cards[i] = nil end
+  local defs = Cards.activeDefs
+  for i = 1, #defs do
+    local def = defs[i]
+    if def then
+      panel:addCard({
+        cardType    = def.cardType or "bicycle",
+        rank        = def.rank,
+        suit        = def.suit,
+        name        = def.name,
+        description = def.text,
+      })
+    end
+  end
+end
+
 function Game:enter(prev, houseName)
   self.houseName    = houseName or "?"
   self.floor        = 1
@@ -245,24 +266,9 @@ function Game:enter(prev, houseName)
   self.bonusFlash = 0
   if self.trajectoryPreview == nil then self.trajectoryPreview = true end
 
-  -- Active-cards sidebar panel. render_hud positions it inside the "ACTIVE
-  -- CARDS" region each frame; the initial region here is a sane default.
+  -- Active-cards sidebar panel. Starts empty; rebuildCardPanel() populates it
+  -- from Cards.activeDefs once the player confirms their picks each floor.
   self.cardPanel = CardPanel(0, 0, L.panelW - 20)
-  self.cardPanel:addCard({
-    cardType = "bicycle", rank = 7, suit = "heart",
-    name = "Marble Insurance",
-    description = "First dead-zone miss each floor is ignored",
-  })
-  self.cardPanel:addCard({
-    cardType = "bicycle", rank = 3, suit = "diamond",
-    name = "Compound Interest",
-    description = "+10% score per successful flip, stacks this floor",
-  })
-  self.cardPanel:addCard({
-    cardType = "monster",
-    name = "Magnet Slime",
-    description = "Coins drift toward higher-value zones each flip",
-  })
 
   -- Card-selection phase setup (pre-allocates its layout tables). Floor 1 of a
   -- fresh run opens the panel with nothing selected; tests skip the phase.
@@ -330,6 +336,7 @@ function Game:update(dt)
   if self.runState == "selecting" then
     if CardsSelect.update(self, dt) then
       self.runState = "playing"
+      rebuildCardPanel(self)
       lm.setVisible(false)
     end
     return

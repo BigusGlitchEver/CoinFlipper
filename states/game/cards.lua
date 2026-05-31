@@ -1,28 +1,37 @@
 -- states/game/cards.lua
--- Active-card effect wiring for a floor. The pre-floor card-selection phase
--- (states/game/cards_select.lua) calls Cards.setActive(ids) the moment the
--- player confirms their 3 picks; this module records the chosen card ids so
--- the effect system can read them while the floor plays out.
+-- Active-card store for the current floor. cards_select.lua calls
+-- Cards.setActive(ids) when the player confirms their picks; game.lua reads
+-- Cards.activeDefs to rebuild the sidebar panel after the slide-out completes.
 --
--- For now this is a thin store: it just holds the active id list. The real
--- per-card effect hooks (scoring multipliers, zone tweaks, safety nets, ...)
--- will grow here as the card system is designed. Keeping the boundary tiny
--- means CardsSelect only ever touches setActive().
+-- Two parallel arrays are kept in sync:
+--   activeIds  — id strings (used by the effect system to check which cards
+--                are in play; also persisted across floors by cards_select)
+--   activeDefs — full card def tables from data/cards/, parallel to activeIds
+--                (used by the sidebar panel so it can display name / art)
+
+local CardData = require("data.cards")
 
 local Cards = {}
 
--- Reused in place so setActive never churns a new table.
-Cards.activeIds = {}
+-- Pre-allocated arrays — reused in place so setActive never churns tables.
+Cards.activeIds  = {}
+Cards.activeDefs = {}
 
--- selectedIds: an array of card id strings chosen for the upcoming floor.
--- Copied into Cards.activeIds (the caller may reuse its own scratch array).
+-- Call on confirm. selectedIds is a scratch array of id strings; we copy it
+-- so the caller can reuse their buffer immediately afterwards.
 function Cards.setActive(selectedIds)
-  local out = Cards.activeIds
-  for i = #out, 1, -1 do out[i] = nil end
+  local ids  = Cards.activeIds
+  local defs = Cards.activeDefs
+  for i = #ids,  1, -1 do ids[i]  = nil end
+  for i = #defs, 1, -1 do defs[i] = nil end
   if selectedIds then
-    for i = 1, #selectedIds do out[i] = selectedIds[i] end
+    for i = 1, #selectedIds do
+      local id   = selectedIds[i]
+      ids[i]  = id
+      defs[i] = CardData.byId(id)   -- may be nil if id is unknown (safe)
+    end
   end
-  return out
+  return ids
 end
 
 return Cards

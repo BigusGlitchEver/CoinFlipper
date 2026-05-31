@@ -1,55 +1,37 @@
 -- data/cards.lua
--- Bicycle cards (modifier system) per GDD.
--- Prototype target: 3-4 cards with distinct effects.
--- Exact effects are an open GDD item; this is a placeholder stub
--- showing the intended shape so the card system can be built around it.
+-- MAIN CARD REGISTRY. Every card in the game is listed here.
+-- Each card is its own modular file under data/cards/ — add a new card there
+-- and require() it below. This file only aggregates definitions and provides
+-- id lookup; it holds no per-card tuning itself.
 --
--- Effect categories from GDD:
---   * scoring_multiplier   (e.g. 2x a flip, double every third flip)
---   * zone_manipulation    (zones bigger, worth more, bonus zone appears)
---   * flip_behavior        (bounces off walls, stays airborne longer)
---   * chain_bonus          (extend multiplier chain)
---   * economy              (drop bonus Marbles regardless of zone)
---   * safety               (one free reflip per floor, minimum guarantee)
---   * curse                (zones shrink BUT multiplier triples)
---   * passive              (does nothing floors 1-2, cashes out on floor 3)
+-- Per-card schema (defined in each data/cards/<id>.lua):
+--   id       : string  — unique key used everywhere
+--   name     : string  — display name
+--   category : string  — effect class (scoring_multiplier, zone_manipulation,
+--                         safety, curse, chain_bonus, economy, flip_behavior,
+--                         passive)
+--   cost     : number  — shop price (marbles)
+--   rarity   : string  — 'common' | 'uncommon' | 'rare'
+--   text     : string  — one-line effect description shown on the card face
+--   cardType : string  — 'bicycle' | 'monster' (drives sidebar art style)
+--   rank     : string  — rank label for bicycle cards ('A','2'..'K'); nil for monster
+--   suit     : string  — 'heart'|'diamond'|'club'|'spade'; nil for monster
 
 local Data = {}
 
 Data.cards = {
-    -- TODO: replace these with real designed cards before card system build
-    {
-        id       = 'double_down',
-        name     = 'Double Down',
-        category = 'scoring_multiplier',
-        cost     = 50,
-        rarity   = 'common',
-        text     = 'The next flip is worth 2x Marbles.',
-    },
-    {
-        id       = 'wide_load',
-        name     = 'Wide Load',
-        category = 'zone_manipulation',
-        cost     = 75,
-        rarity   = 'common',
-        text     = 'All zones are 20% larger this floor.',
-    },
-    {
-        id       = 'safety_net',
-        name     = 'Safety Net',
-        category = 'safety',
-        cost     = 100,
-        rarity   = 'uncommon',
-        text     = 'Get one free reflip on this floor.',
-    },
-    {
-        id       = 'cursed_marble',
-        name     = 'Cursed Marble',
-        category = 'curse',
-        cost     = 50,
-        rarity   = 'rare',
-        text     = 'Zones shrink, but your multiplier triples.',
-    },
+  require("data.cards.double_down"),
+  require("data.cards.wide_load"),
+  require("data.cards.safety_net"),
+  require("data.cards.cursed_marble"),
 }
+
+-- O(n) lookup by id. Fine for the card count expected in this game.
+function Data.byId(id)
+  for i = 1, #Data.cards do
+    if Data.cards[i].id == id then return Data.cards[i] end
+  end
+  return nil
+end
 
 return Data
