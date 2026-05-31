@@ -97,10 +97,10 @@ function M.run()
   check(c, "3-layout-b boardH > boardW (taller than wide)",
     L.boardH > L.boardW)
 
-  -- Scatter: should produce a non-zero number of coins, up to the requested 5.
+  -- Scatter: spawn.lua's scatterBoard places up to 8 opening food tokens
   -- (rejection sampling may give fewer in tight layouts, but at least 1).
   check(c, "4a at least 1 coin scattered",  #Game.coins >= 1)
-  check(c, "4b at most 5 coins scattered",  #Game.coins <= 5)
+  check(c, "4b at most 8 coins scattered",  #Game.coins <= 8)
   -- All scattered coins start un-used and not flipping.
   local allFresh = true
   for i = 1, #Game.coins do
@@ -108,18 +108,25 @@ function M.run()
   end
   check(c, "4c all coins start unused and not flipping", allFresh)
 
-  -- 4d) No scattered coin may overlap the target exclusion zone.
-  local tThresh4d = L.outerR + L.coinR + 8
+  -- 4d) No scattered coin may overlap any scoring zone. spawn.lua keeps the
+  --     opening tokens out of every point zone (edge-based, inflated by the
+  --     coin radius), so the same edge test must hold for every placed coin.
+  local function overlapsAnyZone4d(cx, cy, cr)
+    for zi = 1, #L.zones do
+      local z = L.zones[zi]
+      if cx >= z.x - cr and cx <= z.x + z.w + cr and
+         cy >= z.y - cr and cy <= z.y + z.h + cr then
+        return true
+      end
+    end
+    return false
+  end
   local allClear = true
   for i = 1, #Game.coins do
     local c4 = Game.coins[i]
-    local dx4 = c4.x - L.targetCX
-    local dy4 = c4.y - L.targetCY
-    if (dx4 * dx4 + dy4 * dy4) < (tThresh4d * tThresh4d) then
-      allClear = false; break
-    end
+    if overlapsAnyZone4d(c4.x, c4.y, c4.radius) then allClear = false; break end
   end
-  check(c, "4d no scattered coin overlaps target exclusion zone", allClear)
+  check(c, "4d no scattered coin overlaps any scoring zone", allClear)
 
   -- 4e-4g) Bounce: coin launched from 5px off the left wall, aimed left (pi),
   --        power 200. Should reflect off left wall and land inside the board.
@@ -140,127 +147,123 @@ function M.run()
   check(c, "4g bounce: bounceX is non-nil (wall was hit)",
     bCoin.bounceX ~= nil)
 
-  -- 5: 4-tier ring resolution against synthetic landings.
-  --    We poke marbles/multiplier directly via the exposed _resolveFlip.
-  --    The 2nd arg is the coin (used for tier multiplier + degradation).
-  --    Use a fresh tier-0 coin so each scoring assertion matches the old
-  --    pre-degradation behavior (tier 0 mult = 1.0).
+  -- 5: Data-driven ZONE resolution (current rectangular-zone scoring model).
+  --    resolveFlip(self, coin, x, y, depth) scans L.zones in REVERSE so the
+  --    highest-value / innermost zone wins on overlap, with edge-based (disc)
+  --    detection inflated by the coin radius. It returns one of:
+  --      "red"(3) / "yellow"(2) / "blue"(1) | "white_miss" | "off_board_miss"
+  --    gain = max(1, floor(points * tierMult * multiplier * chainMult * scoreMult)).
+  --
+  --    To keep these assertions board-independent and deterministic, we swap in
+  --    a CONTROLLED zone fixture (a red rect nested inside a blue rect to test
+  --    reverse-scan precedence, plus a standalone yellow rect) and restore the
+  --    real board zones afterwards. Tier multipliers (data/coin_tiers.lua):
+  --      tier0 = 1.00, tier1 = 0.75, tier2 = 0.50, tier3 = 0.25.
   local CoinClass = require("entities.coin")
-  local sCoin     = CoinClass(0, 0, 14)  -- tier 0
-  Game.marbles, Game.multiplier = 0, 1
+  local realZones = L.zones
+  local bx, by    = L.boardX, L.boardY
+  local blueZ   = { x = bx + 60,  y = by + 60,  w = 140, h = 140, points = 1, color = {0,0,0} }
+  local redZ    = { x = bx + 110, y = by + 110, w = 40,  h = 40,  points = 3, color = {0,0,0} }  -- nested in blue
+  local yellowZ = { x = bx + 300, y = by + 60,  w = 80,  h = 80,  points = 2, color = {0,0,0} }  -- standalone
+  -- Order matters: reverse scan checks index #zones first, so redZ (last) wins.
+  L.zones = { blueZ, yellowZ, redZ }
 
-  -- 5a) Bullseye: dead center of target.
-  local ring, gain = Game._resolveFlip(Game, sCoin, L.targetCX, L.targetCY)
-  check(c, "5a bullseye ring detected",     ring == "bull",   "ring=" .. ring)
-  check(c, "5b bullseye gain = 5*1 = 5",    gain == 5,        "gain=" .. gain)
-  check(c, "5c marbles == 5",               Game.marbles == 5)
-  check(c, "5d multiplier == 2",            Game.multiplier == 2)
+  local sCoin = CoinClass(0, 0, 14)  -- tier 0 (mult 1.0)
+  Game.marbles, Game.floorMarbles, Game.runMarbles, Game.multiplier = 0, 0, 0, 1
 
-  -- 5b) Middle ring: between bullR and middleR.
-  local midR = (L.bullR + L.middleR) / 2
-  ring, gain = Game._resolveFlip(Game, sCoin, L.targetCX + midR, L.targetCY)
-  check(c, "5e middle ring detected",       ring == "middle", "ring=" .. ring)
-  check(c, "5f middle gain = 3*2 = 6",      gain == 6,        "gain=" .. gain)
-  check(c, "5g marbles == 11",              Game.marbles == 11)
-  check(c, "5h multiplier == 3",            Game.multiplier == 3)
+  -- 5a) Point inside BOTH red and blue: reverse scan => red (3 pts) wins.
+  local ring, gain = Game._resolveFlip(Game, sCoin, bx + 130, by + 130, 0)
+  check(c, "5a overlap resolves to red (reverse scan precedence)",
+    ring == "red", "ring=" .. tostring(ring))
+  check(c, "5b red gain = floor(3*1*1*1) = 3", gain == 3, "gain=" .. gain)
+  check(c, "5c marbles == 3",                  Game.marbles == 3)
+  check(c, "5d floorMarbles tracked == 3",     Game.floorMarbles == 3)
+  check(c, "5e runMarbles tracked == 3",       Game.runMarbles == 3)
+  check(c, "5f scoring hit bumps multiplier to 2", Game.multiplier == 2)
 
-  -- 5c) Outer ring: between middleR and outerR.
-  local outR = (L.middleR + L.outerR) / 2
-  ring, gain = Game._resolveFlip(Game, sCoin, L.targetCX + outR, L.targetCY)
-  check(c, "5i outer ring detected",        ring == "outer",  "ring=" .. ring)
-  check(c, "5j outer gain = 1*3 = 3",       gain == 3,        "gain=" .. gain)
-  check(c, "5k marbles == 14",              Game.marbles == 14)
-  check(c, "5l multiplier == 4",            Game.multiplier == 4)
+  -- 5g) Blue-only (inside blue, clear of red's inflated rect) -> blue (1 pt).
+  Game.multiplier = 1
+  ring, gain = Game._resolveFlip(Game, sCoin, bx + 70, by + 70, 0)
+  check(c, "5g blue-only landing scores blue", ring == "blue", "ring=" .. tostring(ring))
+  check(c, "5h blue gain == 1",                gain == 1, "gain=" .. gain)
 
-  -- 5d) On-board but outside target: no score, no chain change. Tier bumps.
-  --     Use a fresh tier-0 coin so we can observe tier transitions cleanly.
+  -- 5i) Standalone yellow rect -> yellow (2 pts).
+  Game.multiplier = 1
+  ring, gain = Game._resolveFlip(Game, sCoin, bx + 340, by + 100, 0)
+  check(c, "5i yellow landing scores yellow",  ring == "yellow", "ring=" .. tostring(ring))
+  check(c, "5j yellow gain == 2",              gain == 2, "gain=" .. gain)
+
+  -- 5k) Chain multiplier (depth 1 => CHAIN_BONUS[1] == 2): blue 1 -> 2.
+  Game.multiplier = 1
+  ring, gain = Game._resolveFlip(Game, sCoin, bx + 70, by + 70, 1)
+  check(c, "5k chain depth-1 doubles gain (blue 1 -> 2)",
+    ring == "blue" and gain == 2, "gain=" .. gain)
+
+  -- 5l) On-board but outside every zone -> white_miss: no score, mult held,
+  --     coin tier bumps. Use a fresh tier-0 coin to watch tier transitions.
   local missCoin = CoinClass(0, 0, 14)
-  check(c, "5d.0 fresh coin starts at tier 0", missCoin.tier == 0)
-  local marblesBefore, multBefore = Game.marbles, Game.multiplier
-  ring, gain = Game._resolveFlip(Game, missCoin, L.boardX + 4, L.boardY + 4)
-  check(c, "5m on-board off-target detected", ring == "on_board_miss")
-  check(c, "5n on-board off-target: marbles unchanged", Game.marbles == marblesBefore)
-  check(c, "5o on-board off-target: mult unchanged",    Game.multiplier == multBefore)
-  check(c, "5o.1 on-board miss bumps tier to 1",        missCoin.tier == 1)
+  check(c, "5l.0 fresh coin starts at tier 0", missCoin.tier == 0)
+  Game.multiplier = 1
+  local marblesBefore = Game.marbles
+  ring, gain = Game._resolveFlip(Game, missCoin, bx + 5, by + 5, 0)
+  check(c, "5m on-board off-zone => white_miss",        ring == "white_miss")
+  check(c, "5n white_miss: marbles unchanged",          Game.marbles == marblesBefore)
+  check(c, "5o white_miss: multiplier unchanged (== 1)", Game.multiplier == 1)
+  check(c, "5p white_miss bumps tier to 1",             missCoin.tier == 1)
 
-  -- 5e) Off-board: chain resets, marbles unchanged, tier bumps further.
+  -- 5q) Off-board: off_board_miss, chain resets to 1, tier bumps further.
+  Game.multiplier = 5
   marblesBefore = Game.marbles
-  ring, gain = Game._resolveFlip(Game, missCoin, -100, -100)
-  check(c, "5p off-board detected",         ring == "off_board_miss")
-  check(c, "5q off-board: marbles unchanged", Game.marbles == marblesBefore)
-  check(c, "5r off-board: mult reset to 1",   Game.multiplier == 1)
-  check(c, "5r.1 off-board miss bumps tier to 2", missCoin.tier == 2)
-  -- One more miss -> tier 3 (cap).
-  Game._resolveFlip(Game, missCoin, L.boardX + 4, L.boardY + 4)
-  check(c, "5r.2 third miss bumps tier to 3", missCoin.tier == 3)
-  -- Further misses must NOT exceed 3.
-  Game._resolveFlip(Game, missCoin, L.boardX + 4, L.boardY + 4)
-  Game._resolveFlip(Game, missCoin, -100, -100)
-  check(c, "5r.3 tier caps at 3 (no overflow)", missCoin.tier == 3)
+  ring, gain = Game._resolveFlip(Game, missCoin, bx - 100, by - 100, 0)
+  check(c, "5q off-board => off_board_miss",     ring == "off_board_miss")
+  check(c, "5r off-board: marbles unchanged",    Game.marbles == marblesBefore)
+  check(c, "5s off-board resets multiplier to 1", Game.multiplier == 1)
+  check(c, "5t off-board bumps tier to 2",       missCoin.tier == 2)
+  -- One more miss -> tier 3, then prove it caps.
+  Game._resolveFlip(Game, missCoin, bx + 5, by + 5, 0)
+  check(c, "5u third miss bumps tier to 3", missCoin.tier == 3)
+  Game._resolveFlip(Game, missCoin, bx + 5, by + 5, 0)
+  Game._resolveFlip(Game, missCoin, bx - 100, by - 100, 0)
+  check(c, "5v tier caps at 3 (no overflow)", missCoin.tier == 3)
 
-  -- 5f) Tier-aware scoring: tier-2 coin (mult 0.50) hitting bull at chain=1
-  --     should produce floor(5 * 0.5 * 1) = 2.
-  local t2Coin = CoinClass(0, 0, 14)
-  t2Coin.tier = 2
-  Game.marbles, Game.multiplier = 0, 1
-  ring, gain = Game._resolveFlip(Game, t2Coin, L.targetCX, L.targetCY)
-  check(c, "5s tier-2 bull at chain=1: gain == floor(5*0.5*1) == 2",
-    ring == "bull" and gain == 2,
-    "gain=" .. gain)
-
-  -- 5g) Tier-2 bull at chain=3 -> floor(5 * 0.5 * 3) = 7.
-  t2Coin.tier = 2
+  -- 5w) Tier-aware scoring + min-1 floor. tier-2 (0.50) red at multiplier 3:
+  --     floor(3 * 0.5 * 3) = 4.
+  local t2Coin = CoinClass(0, 0, 14); t2Coin.tier = 2
   Game.marbles, Game.multiplier = 0, 3
-  ring, gain = Game._resolveFlip(Game, t2Coin, L.targetCX, L.targetCY)
-  check(c, "5t tier-2 bull at chain=3: gain == floor(5*0.5*3) == 7",
-    ring == "bull" and gain == 7,
-    "gain=" .. gain)
+  ring, gain = Game._resolveFlip(Game, t2Coin, bx + 130, by + 130, 0)
+  check(c, "5w tier-2 red at mult 3: gain == floor(3*0.5*3) == 4",
+    ring == "red" and gain == 4, "gain=" .. gain)
 
-  -- 5h) Min-1 floor: tier-3 coin (mult 0.25) hitting OUTER (1 point) at
-  --     chain=1 -> floor(1 * 0.25 * 1) = 0, but min-1 kicks in.
-  local t3Coin = CoinClass(0, 0, 14)
-  t3Coin.tier = 3
+  -- 5x) Min-1 floor: tier-3 (0.25) blue at mult 1 -> floor(1*0.25) == 0 -> 1.
+  local t3Coin = CoinClass(0, 0, 14); t3Coin.tier = 3
   Game.marbles, Game.multiplier = 0, 1
-  ring, gain = Game._resolveFlip(Game, t3Coin, L.targetCX + outR, L.targetCY)
-  check(c, "5u tier-3 outer at chain=1: min-1 floor applies (gain == 1)",
-    ring == "outer" and gain == 1,
-    "gain=" .. gain)
+  ring, gain = Game._resolveFlip(Game, t3Coin, bx + 70, by + 70, 0)
+  check(c, "5x tier-3 blue at mult 1: min-1 floor applies (gain == 1)",
+    ring == "blue" and gain == 1, "gain=" .. gain)
 
-  -- 5i) Scoring hits do NOT degrade the coin (tier stays).
-  local stayCoin = CoinClass(0, 0, 14)
-  stayCoin.tier = 1
+  -- 5y) Scoring hits do NOT degrade the coin (tier stays put).
+  local stayCoin = CoinClass(0, 0, 14); stayCoin.tier = 1
   Game.marbles, Game.multiplier = 0, 1
-  Game._resolveFlip(Game, stayCoin, L.targetCX, L.targetCY)
-  check(c, "5v scoring hit does NOT increment tier (stays at 1)",
+  Game._resolveFlip(Game, stayCoin, bx + 130, by + 130, 0)
+  check(c, "5y scoring hit does NOT increment tier (stays at 1)",
     stayCoin.tier == 1)
 
-  -- 5w-5y) Disc-overlap: coin DISC must clip a zone, not just its center.
-  --   coinR14=14. outerR=65. bullR=outerR*0.33~=21.45.
-  local coinR14 = 14
+  -- 5z) Edge-based DISC detection: a landing cr-1 past a zone edge still clips
+  --     (scores); cr+1 past is fully outside (white_miss). cr = 14, yellow rect
+  --     right edge is bx+380, vertical centre by+100.
+  Game.multiplier = 1
+  local clipIn = CoinClass(0, 0, 14)
+  ring = Game._resolveFlip(Game, clipIn, bx + 380 + 13, by + 100, 0)
+  check(c, "5z disc clips zone edge (cr-1 past): scores yellow",
+    ring == "yellow", "ring=" .. tostring(ring))
+  Game.multiplier = 1
+  local clipOut = CoinClass(0, 0, 14)
+  ring = Game._resolveFlip(Game, clipOut, bx + 380 + 15, by + 100, 0)
+  check(c, "5z.1 disc fully outside zone (cr+1 past): white_miss",
+    ring == "white_miss", "ring=" .. tostring(ring))
 
-  -- 5w) d = outerR+coinR-1: disc grazes outer ring -> scores outer.
-  Game.marbles, Game.multiplier = 0, 1
-  local discOuter = CoinClass(0, 0, coinR14)
-  ring, gain = Game._resolveFlip(Game, discOuter,
-    L.targetCX + L.outerR + coinR14 - 1, L.targetCY)
-  check(c, "5w disc clips outer (d=outerR+coinR-1): scores outer",
-    ring == "outer", "ring=" .. ring)
-
-  -- 5x) d = outerR+coinR+1: disc fully outside -> on-board miss.
-  Game.marbles, Game.multiplier = 0, 1
-  local discOutside = CoinClass(0, 0, coinR14)
-  ring, gain = Game._resolveFlip(Game, discOutside,
-    L.targetCX + L.outerR + coinR14 + 1, L.targetCY)
-  check(c, "5x disc fully outside (d=outerR+coinR+1): on-board miss",
-    ring == "on_board_miss", "ring=" .. ring)
-
-  -- 5y) d = bullR+coinR-1: disc clips bull -> scores bull.
-  Game.marbles, Game.multiplier = 0, 1
-  local discBull = CoinClass(0, 0, coinR14)
-  ring, gain = Game._resolveFlip(Game, discBull,
-    L.targetCX + L.bullR + coinR14 - 1, L.targetCY)
-  check(c, "5y disc clips bull (d=bullR+coinR-1): scores bull",
-    ring == "bull", "ring=" .. ring)
+  -- Restore the real board zones before the input/flip tests below.
+  L.zones = realZones
 
   -- 6: tap-on-coin input model.
   -- Re-enter to get a fresh scatter and clean state.
@@ -271,105 +274,99 @@ function M.run()
   Game:mousepressed(1, 1, 1)
   check(c, "6b tap off any coin: no active",  Game.activeCoin == nil)
 
-  -- Place the tool so its TOP rim dot lands on the coin's exact center.
-  -- Top dot is at (clickX, clickY - toolR), so click at (coin.x, coin.y + toolR).
-  local firstCoin = Game.coins[1]
-  local toolR     = L.toolR
-  Game:mousepressed(firstCoin.x, firstCoin.y + toolR, 1)
-  check(c, "6c top dot on coin center: it flips",  firstCoin.flipping)
-  check(c, "6d activeCoin == that coin",           Game.activeCoin == firstCoin)
-  -- Dot at coin center -> center region -> fly straight UP.
-  check(c, "6e center contact launches straight up",
-    math.abs(firstCoin.targetX - firstCoin.x) < 1e-6
-    and firstCoin.targetY < firstCoin.y)
+  -- Controlled coin at the board centre (deterministic: avoids random food-
+  -- token positions / flight times). Disc-overlap model: a click within
+  -- toolR + radius of a coin engages it, with the contact point on the coin's
+  -- NEAR side toward the tool, so a click directly BELOW centre (and not
+  -- exactly toolR away, which would be degenerate) pushes the coin straight up.
+  local L6    = Game._L
+  local Coin6 = require("entities.coin")
+  local cx6   = L6.boardX + L6.boardW * 0.5
+  local cy6   = L6.boardY + L6.boardH * 0.5
+  local toolR = L6.toolR
+  local firstCoin = Coin6(cx6, cy6, 24)
+  Game.coins = { firstCoin }
+  -- Click toolR+4 below centre => contact 4px below centre => straight-up shot.
+  Game:mousepressed(cx6, cy6 + toolR + 4, 1)
+  check(c, "6c click within reach flips the coin",  firstCoin.flipping)
+  check(c, "6d activeCoin == that coin",            Game.activeCoin == firstCoin)
+  check(c, "6e contact below centre launches straight up",
+    math.abs(firstCoin.targetX - cx6) < 1e-6 and firstCoin.targetY < cy6)
 
   -- While a coin is in flight, contacting another coin should do nothing.
-  if #Game.coins >= 2 then
-    local secondCoin = Game.coins[2]
-    Game:mousepressed(secondCoin.x, secondCoin.y + toolR, 1)
-    check(c, "6f contact during flight: ignored", not secondCoin.flipping)
-    check(c, "6g activeCoin unchanged",           Game.activeCoin == firstCoin)
-  end
+  local secondCoin = Coin6(cx6 + 200, cy6, 24)
+  Game.coins = { firstCoin, secondCoin }
+  Game:mousepressed(secondCoin.x, secondCoin.y + toolR + 4, 1)
+  check(c, "6f contact during flight: ignored", not secondCoin.flipping)
+  check(c, "6g activeCoin unchanged",           Game.activeCoin == firstCoin)
 
   -- Tick time forward past the flight duration to let it land.
   for i = 1, 30 do Game:update(0.05) end   -- 1.5s
   check(c, "6h after landing: coin no longer flipping", not firstCoin.flipping)
   check(c, "6j after landing: activeCoin cleared",      Game.activeCoin == nil)
-  -- Fix 2: coin.used is only set on scoring rings (bull/middle/outer).
-  -- Derive whether this shot scored from the landing distance to the target.
-  local ldx = firstCoin.targetX - L.targetCX
-  local ldy = firstCoin.targetY - L.targetCY
+  -- coin.used is only set on a scoring zone hit (red/yellow/blue). Derive
+  -- whether this shot scored by edge-testing the landing point against the
+  -- live board zones (same edge-based, radius-inflated rule resolveFlip uses).
   local cr_first   = firstCoin.radius
-  local outer_t_sq = (L.outerR + cr_first) * (L.outerR + cr_first)
-  local shotScored = (ldx * ldx + ldy * ldy) < outer_t_sq
+  local shotScored = false
+  for zi = 1, #L.zones do
+    local z = L.zones[zi]
+    if firstCoin.targetX >= z.x - cr_first and firstCoin.targetX <= z.x + z.w + cr_first and
+       firstCoin.targetY >= z.y - cr_first and firstCoin.targetY <= z.y + z.h + cr_first then
+      shotScored = true; break
+    end
+  end
   check(c, "6i scored -> coin.used; miss -> coin still live",
     firstCoin.used == shotScored)
   check(c, "6k contains() is inverse of used",
     firstCoin:contains(firstCoin.x, firstCoin.y) == (not firstCoin.used))
 
-  -- 7: 6-dot collider + auto-arm vs A/D conflict cycling.
-  --    Geometries below use the post-halving toolR (L.coinR * 0.5 = 12px).
-  --    Single dot in coin -> auto-arm (click fires). 2+ dots in SAME coin
-  --    -> conflict; first dot selected by default; A/D (and arrow keys)
-  --    cycle the selection. Click fires the CURRENTLY SELECTED dot.
+  -- 7: disc-overlap collider + CROSS-COIN conflict cycling.
+  --    findPressedCoin returns ONE contact (contactX, contactY, coin) per coin
+  --    whose disc the tool disc overlaps (1 < dist < toolR + coin.radius). The
+  --    contact sits on the coin's NEAR side toward the tool, so the launch
+  --    direction (contact -> centre) always pushes the coin away from the tool.
+  --    A "conflict" is now multiple DIFFERENT coins under the tool, cycled with
+  --    A/D / arrow keys; there is no per-coin multi-dot model any more.
   Game:enter(nil, "Grandma")
-  local toolR2 = Game._L.toolR
+  local toolR2 = Game._L.toolR    -- == L.coinR * 1.5 == 36
   local Coin   = require("entities.coin")
-  -- New schema: each entry is a preallocated {idx=, coin=} pair table.
+  -- Conflict slots are {contactX, contactY, coin} (no per-dot index).
   local scratchConflict = {}
-  for i = 1, 6 do scratchConflict[i] = { idx = 0, coin = nil } end
+  for i = 1, 6 do scratchConflict[i] = { contactX = 0, contactY = 0, coin = nil } end
 
-  -- 7a) Single dot strictly INSIDE a coin's disc. Coin (400, 350, r=24);
-  --     tool at (400, 400), toolR=36. Top dot (400, 364): dist 14 < 24 IN.
-  --     Top-right (431.18, 382): dist sqrt(972+1024)=44.7 OUT. All others
-  --     even farther. -> 1 pair, auto-arm.
+  -- 7a) One coin under the tool -> count 1, contact on the near side.
+  --     Coin (400, 350, 24), tool (400, 400): dist 50 < toolR + r (60) -> in.
+  --     off = |50 - 36| = 14, f = 14/50 -> contact (400, 350 + 14) = (400, 364).
   local lone = { Coin(400, 350, 24) }
-  local hitCount =
-    Game._findPressedCoin(lone, 400, 400, toolR2, scratchConflict)
-  check(c, "7a single dot inside coin -> count = 1 (auto-arm)",
-    hitCount == 1)
-  check(c, "7a.1 pair[1] = (dot 1 = top, lone[1])",
-    scratchConflict[1].idx == 1 and scratchConflict[1].coin == lone[1])
+  local hitCount = Game._findPressedCoin(lone, 400, 400, toolR2, scratchConflict)
+  check(c, "7a one coin under tool -> count == 1", hitCount == 1)
+  check(c, "7a.1 slot[1].coin == that coin, contact on near side",
+    scratchConflict[1].coin == lone[1]
+    and math.abs(scratchConflict[1].contactX - 400) < 1e-6
+    and math.abs(scratchConflict[1].contactY - 364) < 1e-6)
 
   -- 7b) Tool far from any coin -> 0.
   local farCount = Game._findPressedCoin(lone, 800, 800, toolR2, scratchConflict)
-  check(c, "7b tool far from any coin -> count = 0", farCount == 0)
+  check(c, "7b tool far from any coin -> count == 0", farCount == 0)
 
-  -- 7b.1) CRITICAL: tool centered EXACTLY on a coin engages 0 dots (NOT 6).
-  --       This is the false-conflict bug we just fixed -- with strict
-  --       containment, all 6 dots sit 36 from coin center > r=24, so none
-  --       qualify. Without strict, the old grab margin pulled them all in.
+  -- 7b.1) Tool centred EXACTLY on a coin engages 0 (dist <= 1 guard), so the
+  --       tool can never fire a coin it perfectly covers.
   local centered = { Coin(400, 400, 24) }
-  local centerCount =
-    Game._findPressedCoin(centered, 400, 400, toolR2, scratchConflict)
-  check(c, "7b.1 tool centered on coin -> 0 dots engaged (NOT 6)",
-    centerCount == 0)
+  local centerCount = Game._findPressedCoin(centered, 400, 400, toolR2, scratchConflict)
+  check(c, "7b.1 tool centred on coin -> 0 engaged", centerCount == 0)
 
-  -- 7c) 2-dot conflict on the SAME coin. Coin (416, 373, r=20) sits at the
-  --     midpoint between the top and top-right dots:
-  --       top (400, 364)        -> dist sqrt(256+81) = 18.36 < 20  IN
-  --       top-right (431.18, 382) -> dist sqrt(231+81) = 17.66 < 20  IN
-  --       (others >= 47.5 -> OUT)
-  local conflicted = { Coin(416, 373, 20) }
-  local cCount =
-    Game._findPressedCoin(conflicted, 400, 400, toolR2, scratchConflict)
-  check(c, "7c same-coin conflict: count == 2", cCount == 2)
-  check(c, "7d pair[1] = (dot 1, coin) and pair[2] = (dot 2, coin)",
-    scratchConflict[1].idx == 1 and scratchConflict[1].coin == conflicted[1]
-    and scratchConflict[2].idx == 2 and scratchConflict[2].coin == conflicted[1])
+  -- 7c/7d) CROSS-COIN conflict: two coins straddle the tool. coinA (400,360),
+  --        coinB (400,440), tool (400,400): each dist 40 < 60 -> both engaged.
+  local coinA7 = Coin(400, 360, 24)
+  local coinB7 = Coin(400, 440, 24)
+  local pair   = { coinA7, coinB7 }
+  local cCount = Game._findPressedCoin(pair, 400, 400, toolR2, scratchConflict)
+  check(c, "7c cross-coin conflict: count == 2", cCount == 2)
+  check(c, "7d slots in array order: [coinA, coinB]",
+    scratchConflict[1].coin == coinA7 and scratchConflict[2].coin == coinB7)
 
-  -- 7d.2) Per-dot NEAREST-coin tie-break. With strict containment this rarely
-  --       matters (coins don't overlap in normal play), so the test uses two
-  --       synthetic overlapping coins: top dot inside BOTH, picks the closer.
-  --       coin A (400, 364, r=12) -- top dot dist 0 (deepest possible).
-  --       coin B (400, 370, r=12) -- top dot dist 6.
-  local twoNear = { Coin(400, 364, 12), Coin(400, 370, 12) }
-  local nCount = Game._findPressedCoin(twoNear, 400, 400, toolR2, scratchConflict)
-  check(c, "7d.2 dot inside two coins picks the NEAREST",
-    nCount >= 1 and scratchConflict[1].idx == 1
-    and scratchConflict[1].coin == twoNear[1])
-
-  -- 7d.3) findPressedCoin skips flipping/used coins.
+  -- 7d.3/7d.4) findPressedCoin skips flipping / used coins.
   local skipFlip = Coin(400, 350, 24); skipFlip.flipping = true
   check(c, "7d.3 findPressedCoin skips flipping coins",
     Game._findPressedCoin({skipFlip}, 400, 400, toolR2, scratchConflict) == 0)
@@ -377,73 +374,62 @@ function M.run()
   check(c, "7d.4 findPressedCoin skips used coins",
     Game._findPressedCoin({skipUsed}, 400, 400, toolR2, scratchConflict) == 0)
 
-  -- 7e) End-to-end auto-arm: single-dot click fires. Geometry from 7a.
+  -- 7e/7f) End-to-end: a click that engages exactly one coin fires it.
   Game:enter(nil, "Grandma")
-  local edgeCoin = Game.coins[1]
-  edgeCoin.x, edgeCoin.y, edgeCoin.radius = 400, 350, 24
+  local edgeCoin = Coin(400, 350, 24)
   Game.coins = { edgeCoin }
   Game:mousepressed(400, 400, 1)
-  check(c, "7e single-dot click flips the coin", edgeCoin.flipping)
-  check(c, "7f single-dot click sets activeCoin",
-    Game.activeCoin == edgeCoin)
+  check(c, "7e single-coin click flips the coin",  edgeCoin.flipping)
+  check(c, "7f single-coin click sets activeCoin", Game.activeCoin == edgeCoin)
 
-  -- 7g) Click with NO dot inside any coin does nothing.
+  -- 7g) Click with no coin in reach does nothing.
   Game:enter(nil, "Grandma")
-  local lonely = Game.coins[1]
-  lonely.x, lonely.y, lonely.radius = 400, 350, 24
+  local lonely = Coin(400, 350, 24)
   Game.coins = { lonely }
   Game:mousepressed(800, 800, 1)
   check(c, "7g click far from any coin does NOT flip",
     not lonely.flipping and Game.activeCoin == nil)
 
-  -- 7h) Same-coin conflict via _refreshHover. Coin (416, 373, r=20) at the
-  --     midpoint between top and top-right dots; tool at (400, 400).
+  -- 7h..7j) Cross-coin conflict via _refreshHover. Default selection = slot 1.
   Game:enter(nil, "Grandma")
-  local conCoin = Game.coins[1]
-  conCoin.x, conCoin.y, conCoin.radius = 416, 373, 20
-  Game.coins = { conCoin }
+  local hA = Coin(400, 360, 24)
+  local hB = Coin(400, 440, 24)
+  Game.coins = { hA, hB }
   Game.toolX, Game.toolY = 400, 400
   Game:_refreshHover()
-  check(c, "7h conflict established: count=2, idx=1 (default)",
+  check(c, "7h conflict established: count == 2, idx == 1 (default)",
     Game.conflictCount == 2 and Game.conflictIdx == 1)
-  check(c, "7i conflict list: [(1, coin), (2, coin)]",
-    Game.conflictDots[1].idx == 1 and Game.conflictDots[1].coin == conCoin
-    and Game.conflictDots[2].idx == 2 and Game.conflictDots[2].coin == conCoin)
-  check(c, "7j armedDotIdx = pair[idx].idx = 1 (top); hoveredCoin = conCoin",
-    Game.armedDotIdx == 1 and Game.hoveredCoin == conCoin)
+  check(c, "7i conflictDots carry the coins in order",
+    Game.conflictDots[1].coin == hA and Game.conflictDots[2].coin == hB)
+  check(c, "7j armed = slot 1 contact; hoveredCoin == coinA",
+    Game.hoveredCoin == hA
+    and math.abs(Game.armedDotX - 400) < 1e-6
+    and math.abs(Game.armedDotY - 364) < 1e-6)
 
-  -- 7k) D cycles forward (idx 1 -> 2).
+  -- 7k..7o) A/D and arrow keys cycle the selected coin.
   Game:keypressed("d")
-  check(c, "7k D: idx 1 -> 2, armed = 2 (top-right)",
-    Game.conflictIdx == 2 and Game.armedDotIdx == 2)
-  -- 7l) D wraps (idx 2 -> 1).
+  check(c, "7k D: idx 1 -> 2, hoveredCoin == coinB",
+    Game.conflictIdx == 2 and Game.hoveredCoin == hB)
   Game:keypressed("d")
   check(c, "7l D wraps: idx 2 -> 1", Game.conflictIdx == 1)
-  -- 7m) A wraps backward (idx 1 -> 2).
   Game:keypressed("a")
   check(c, "7m A wraps backward: idx 1 -> 2", Game.conflictIdx == 2)
-  -- 7n) Left arrow steps backward (idx 2 -> 1).
   Game:keypressed("left")
   check(c, "7n left arrow: idx 2 -> 1", Game.conflictIdx == 1)
-  -- 7o) Right arrow steps forward (idx 1 -> 2).
   Game:keypressed("right")
   check(c, "7o right arrow: idx 1 -> 2", Game.conflictIdx == 2)
 
-  -- 7p) Click confirms current selection (idx 2 = top-right dot).
-  --     Top-right dot at (431.18, 382). Coin (416, 373, r=20).
-  --     offX = (431.18 - 416)/20 = 0.759, offY = (382 - 373)/20 = 0.45
-  --     -> bottom-right region cell -> angle = -3pi/4 (up-LEFT).
-  --     Expected: targetX < coin.x and targetY < coin.y.
+  -- 7p/7q) Click fires the SELECTED coin (idx 2 = coinB). Its contact is just
+  --        above coinB's centre (near side toward the tool) -> it flies DOWN.
   Game:mousepressed(400, 400, 1)
-  check(c, "7p click fires currently selected dot (coin flipping)",
-    conCoin.flipping and Game.activeCoin == conCoin)
-  check(c, "7q click used top-right dot (coin flies UP-LEFT)",
-    conCoin.targetX < conCoin.x and conCoin.targetY < conCoin.y)
+  check(c, "7p click fires the selected coin (coinB flipping)",
+    hB.flipping and Game.activeCoin == hB)
+  check(c, "7q selected coinB flies straight down",
+    math.abs(hB.targetX - hB.x) < 1e-6 and hB.targetY > hB.y)
 
-  -- 7r) A/D outside conflict are ignored entirely.
+  -- 7r/7s) A/D with no conflict are ignored.
   Game:enter(nil, "Grandma")
-  local stillCoin = Game.coins[1]
-  stillCoin.x, stillCoin.y, stillCoin.radius = 400, 400, 14
+  local stillCoin = Coin(400, 400, 14)
   Game.coins = { stillCoin }
   Game.toolX, Game.toolY = 50, 50
   Game:_refreshHover()
@@ -454,82 +440,53 @@ function M.run()
   check(c, "7s A/D outside conflict: no flip, no state change",
     not stillCoin.flipping and Game.activeCoin == nil)
 
-  -- 7t) Conflict that EVAPORATES (tool moves away) clears without firing.
+  -- 7t/7u) Conflict that EVAPORATES (tool moves away) clears without firing.
   Game:enter(nil, "Grandma")
-  local moveCoin = Game.coins[1]
-  moveCoin.x, moveCoin.y, moveCoin.radius = 416, 373, 20
-  Game.coins = { moveCoin }
+  local mA = Coin(400, 360, 24)
+  local mB = Coin(400, 440, 24)
+  Game.coins = { mA, mB }
   Game.toolX, Game.toolY = 400, 400
   Game:_refreshHover()
-  check(c, "7t mid-step: in conflict before move",
-    Game.hoveredCoin == moveCoin and Game.conflictCount == 2)
+  check(c, "7t in conflict before move", Game.conflictCount == 2)
   Game.toolX, Game.toolY = 50, 50
   Game:_refreshHover()
   check(c, "7u after move: conflict cleared, no auto-fire",
     Game.hoveredCoin == nil and Game.conflictCount == 0
-    and Game.armedDotIdx == nil and not moveCoin.flipping)
+    and Game.armedDotX == nil and not mA.flipping and not mB.flipping)
 
-  -- 7v) Selection PRESERVATION: tool jitter that keeps the same conflict
-  --     dots in the same coin should preserve the player's A/D choice.
+  -- 7v/7w) Selection PRESERVATION: jitter that keeps the same two coins under
+  --        the tool preserves the player's A/D choice (matched by coin identity).
   Game:enter(nil, "Grandma")
-  local jitterCoin = Game.coins[1]
-  jitterCoin.x, jitterCoin.y, jitterCoin.radius = 416, 373, 20
-  Game.coins = { jitterCoin }
+  local jA = Coin(400, 360, 24)
+  local jB = Coin(400, 440, 24)
+  Game.coins = { jA, jB }
   Game.toolX, Game.toolY = 400, 400
   Game:_refreshHover()
-  Game:keypressed("d")  -- now idx=2 (top-right selected)
-  check(c, "7v pre-jitter: idx == 2 (player chose top-right)",
-    Game.conflictIdx == 2)
-  -- Jitter the tool by 1px; same conflict dots should still be in.
+  Game:keypressed("d")  -- select coinB (idx 2)
+  check(c, "7v pre-jitter: idx == 2 (player chose coinB)", Game.conflictIdx == 2)
   Game.toolX, Game.toolY = 401, 400
   Game:_refreshHover()
-  check(c, "7w post-jitter: idx STILL == 2 (selection preserved)",
-    Game.conflictCount == 2 and Game.conflictIdx == 2
-    and Game.armedDotIdx == 2)
+  check(c, "7w post-jitter: idx STILL == 2, hoveredCoin == coinB",
+    Game.conflictCount == 2 and Game.conflictIdx == 2 and Game.hoveredCoin == jB)
 
-  -- 7x) CROSS-COIN conflict: tool parked between two coins, each engaged by
-  --     a different rim dot.
-  --     coin1 at (400, 350, r=24): top dot (400, 364) dist 14 < reach 38 in.
-  --                                 other dots >= 44.7 from coin1, out.
-  --     coin2 at (400, 450, r=24): bottom dot (400, 436) dist 14 in;
-  --                                 other dots out.
-  --     Result: 2 pairs across 2 different coins.
-  local cross1 = Coin(400, 350, 24)
-  local cross2 = Coin(400, 450, 24)
-  local multi  = { cross1, cross2 }
-  local mCount = Game._findPressedCoin(multi, 400, 400, toolR2, scratchConflict)
-  check(c, "7x cross-coin: count == 2", mCount == 2)
-  check(c, "7y cross-coin pair[1] = (dot 1=top, cross1)",
-    scratchConflict[1].idx == 1 and scratchConflict[1].coin == cross1)
-  check(c, "7z cross-coin pair[2] = (dot 4=bottom, cross2)",
-    scratchConflict[2].idx == 4 and scratchConflict[2].coin == cross2)
-
-  -- 7aa) End-to-end cross-coin conflict. Default = pair[1] -> coin1 armed.
+  -- 7x..7ee) End-to-end cross-coin: default arms coin1; D arms coin2; click
+  --          fires the selected one; left arrow returns to coin1.
   Game:enter(nil, "Grandma")
-  Game.coins = { Coin(400, 350, 24), Coin(400, 450, 24) }
+  Game.coins = { Coin(400, 360, 24), Coin(400, 440, 24) }
   Game.toolX, Game.toolY = 400, 400
   Game:_refreshHover()
-  check(c, "7aa cross-coin in-game: count=2, idx=1, hoveredCoin = coin1",
+  check(c, "7x cross-coin in-game: count 2, idx 1, hoveredCoin == coin1",
     Game.conflictCount == 2 and Game.conflictIdx == 1
-    and Game.hoveredCoin == Game.coins[1] and Game.armedDotIdx == 1)
-
-  -- 7bb) D cycles to pair[2] -> coin2 armed.
+    and Game.hoveredCoin == Game.coins[1])
   Game:keypressed("d")
-  check(c, "7bb D cycles to pair[2]: hoveredCoin = coin2, armed = dot 4",
-    Game.conflictIdx == 2 and Game.hoveredCoin == Game.coins[2]
-    and Game.armedDotIdx == 4)
-
-  -- 7cc/7dd) Click fires the SELECTED pair's coin (coin2), not coin1.
+  check(c, "7y D cycles to coin2", Game.hoveredCoin == Game.coins[2])
   local coin1Ref, coin2Ref = Game.coins[1], Game.coins[2]
   Game:mousepressed(400, 400, 1)
-  check(c, "7cc click fires SELECTED pair's coin (coin2)",
+  check(c, "7z click fires the SELECTED coin (coin2)",
     coin2Ref.flipping and Game.activeCoin == coin2Ref)
-  check(c, "7dd coin1 untouched (other pair was not selected)",
-    not coin1Ref.flipping)
-
-  -- 7ee) Left arrow cycles back to pair[1] = coin1 (after reset).
+  check(c, "7aa coin1 untouched (not selected)", not coin1Ref.flipping)
   Game:enter(nil, "Grandma")
-  Game.coins = { Coin(400, 350, 24), Coin(400, 450, 24) }
+  Game.coins = { Coin(400, 360, 24), Coin(400, 440, 24) }
   Game.toolX, Game.toolY = 400, 400
   Game:_refreshHover()
   Game:keypressed("right")  -- idx 1 -> 2
@@ -540,41 +497,37 @@ function M.run()
   -- ---------- (Chain reaction tests) ----------
   print("\n[7+] Chain reaction (leading edge -> pressedBy -> two-zone):")
 
-  -- 7ch-a) Chain trigger at depth 1: a landing coin whose disc overlaps a
-  --        target coin's disc flips that target via the leading edge.
-  --        Coin A at (400, 400) -- center tap fires UP at power 80 -> lands
-  --        at (400, 320). Coin B at (400, 320, r=14) -- same spot, max overlap.
-  --        Leading edge of A in travel direction (-pi/2 = up): (400, 306).
-  --        That sits at distance 14 from B's center -- right on the edge,
-  --        NOT strictly inside, so the fallback path activates (direction
-  --        from landing pos (400,320) to B center (400,320) is degenerate;
-  --        the d > 0 guard leaves edgeX/Y as the leading-edge point, and
-  --        pressedBy clamps it to offDist == 1).
+  -- 7ch-a) Chain trigger: a landing coin whose disc overlaps a target coin's
+  --        disc flips that target. Coin A at (400, 400) gets a contact 5px
+  --        BELOW centre, so it fires straight UP (offDist 0.357 -> power ~107)
+  --        and lands at ~(400, 293). Coin B sits there, so A's landing disc
+  --        overlaps B and the chain fires.
   Game:enter(nil, "Grandma")
   local chainA = require("entities.coin")(400, 400, 14)
-  local chainB = require("entities.coin")(400, 320, 14)
+  local chainB = require("entities.coin")(400, 293, 14)
   Game.coins = { chainA, chainB }
-  Game._fireFlip(Game, chainA, chainA.x, chainA.y, 0)
+  Game._fireFlip(Game, chainA, chainA.x, chainA.y + 5, 0)
   check(c, "7ch-a during player flight: gate engaged",
     Game.activeCoin == chainA)
-  -- Tick past A's full 0.45s flight to land it and trigger the chain.
+  -- Tick past A's flight to land it and trigger the chain.
   for i = 1, 12 do Game:update(0.05) end   -- 0.6s
   check(c, "7ch-b A landed (not flipping)", not chainA.flipping)
   check(c, "7ch-c chain fired on B (B is flipping)", chainB.flipping)
   check(c, "7ch-d player gate RELEASED while chain mid-air",
     Game.activeCoin == nil)
 
-  -- 7ch-e) Chain at depth 3 does NOT propagate further. Fire A at depth 3
-  --        with a setup where A lands overlapping B; B should remain idle.
+  -- 7ch-e..g) Knock-on chain is UNLIMITED (only egg spawn-multiplication is
+  --        depth-capped). Firing at depth 3 onto an overlapping target STILL
+  --        flips it, and a non-player-depth flight never engages the gate.
   Game:enter(nil, "Grandma")
   local depthA = require("entities.coin")(400, 400, 14)
-  local depthB = require("entities.coin")(400, 320, 14)
+  local depthB = require("entities.coin")(400, 293, 14)
   Game.coins = { depthA, depthB }
-  Game._fireFlip(Game, depthA, depthA.x, depthA.y, 3)
+  Game._fireFlip(Game, depthA, depthA.x, depthA.y + 5, 3)
   for i = 1, 12 do Game:update(0.05) end
-  check(c, "7ch-e depth-3 fire: A landed",          not depthA.flipping)
-  check(c, "7ch-f depth-3 fire: NO chain on B",     not depthB.flipping)
-  check(c, "7ch-g depth-3 fire: B not retired",     not depthB.used)
+  check(c, "7ch-e depth-3 fire: A landed",                 not depthA.flipping)
+  check(c, "7ch-f depth-3 fire: knock-on chain STILL fires on B", depthB.flipping)
+  check(c, "7ch-g depth-3 fire: player gate never engaged", Game.activeCoin == nil)
 
   -- 7ch-h) Leading-edge FALLBACK: landing coin moves RIGHT (angle = 0) and
   --        overlaps a target to its LEFT. Leading edge (314, 300) is well
