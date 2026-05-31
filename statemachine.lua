@@ -43,6 +43,7 @@ function StateMachine.update(dt)            callIf(current, "update",       dt) 
 function StateMachine.draw()                callIf(current, "draw")                    end
 function StateMachine.keypressed(k)         callIf(current, "keypressed",   k)         end
 function StateMachine.mousepressed(x, y, b) callIf(current, "mousepressed", x, y, b)   end
+function StateMachine.mousemoved(x, y)      callIf(current, "mousemoved",   x, y)       end
 
 -- Test-only helper.
 function StateMachine._reset()

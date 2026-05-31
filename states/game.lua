@@ -590,6 +590,12 @@ function Game:keypressed(k)
   end
 end
 
+function Game:mousemoved(x, y)
+  if self.runState == "selecting" then
+    CardsSelect.mousemoved(self, x, y)
+  end
+end
+
 -- ---------- Test hooks ----------
 
 Game._resolveFlip     = Flip.resolveFlip

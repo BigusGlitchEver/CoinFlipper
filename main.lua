@@ -47,3 +47,7 @@ end
 function love.mousepressed(x, y, button)
   StateMachine.mousepressed(x, y, button)
 end
+
+function love.mousemoved(x, y)
+  StateMachine.mousemoved(x, y)
+end
