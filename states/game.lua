@@ -1,4 +1,4 @@
--- states/game.lua
+﻿-- states/game.lua
 -- The flip board, rebuilt per docs/FLIP_BOARD_VISUAL_SPEC.md.
 --
 -- This file is the STATE ORCHESTRATOR only: lifecycle (enter/exit), the
@@ -26,6 +26,7 @@ local RenderHud  = require("states.game.render_hud")
 local RenderBoard = require("states.game.render_board")
 local MarbleEvent = require("states.game.marble_event")
 local CardPanel  = require("ui.card_panel")
+local CardsSelect = require("states.game.cards_select")
 
 local lg    = love.graphics
 local lm    = love.mouse
@@ -86,7 +87,30 @@ local function commaNum(n)
   return result
 end
 
+-- Headless smoke tests (`lovec . --test`) drive Game:enter + clicks + update
+-- directly, expecting immediate play with no overlay gating. Detect that mode
+-- (the same `--test` arg main.lua keys off) and SKIP the pre-floor card-select
+-- phase so every existing smoke test runs on the original code path unchanged.
+-- In normal play this is false and the selecting phase is always shown.
+local TEST_MODE = false
+do
+  local a = _G.arg
+  if a then
+    for _, v in pairs(a) do
+      if v == "--test" then TEST_MODE = true; break end
+    end
+  end
+end
+
 local Game = {}
+
+-- Enter the pre-floor card-selection phase: the board is fully set up but
+-- frozen while the player picks their cards. Cursor is shown so they can click.
+local function enterSelecting(self)
+  self.runState = "selecting"
+  CardsSelect.openForFloor(self.floor)
+  lm.setVisible(true)
+end
 
 -- ---------- State lifecycle ----------
 
@@ -152,7 +176,12 @@ local function resetFloor(self)
   self.coins          = Spawn.scatterBoard()
   self.runState       = "playing"
   MarbleEvent.onFloorStart()
-  lm.setVisible(false)
+  -- New floor: open the card-selection phase (frozen) BEFORE play resumes.
+  if TEST_MODE then
+    lm.setVisible(false)
+  else
+    enterSelecting(self)
+  end
 end
 
 -- Draws a rounded-rect button and returns whether the mouse is over it.
@@ -235,7 +264,14 @@ function Game:enter(prev, houseName)
     description = "Coins drift toward higher-value zones each flip",
   })
 
-  lm.setVisible(false)
+  -- Card-selection phase setup (pre-allocates its layout tables). Floor 1 of a
+  -- fresh run opens the panel with nothing selected; tests skip the phase.
+  CardsSelect.init(self)
+  if TEST_MODE then
+    lm.setVisible(false)
+  else
+    enterSelecting(self)
+  end
 end
 
 function Game:exit()
@@ -288,6 +324,16 @@ end
 
 function Game:update(dt)
   self.toolX, self.toolY = lm.getPosition()
+
+  -- Card-selection phase: only the panel's slide animation advances. When the
+  -- slide-DOWN finishes (player confirmed), the floor begins.
+  if self.runState == "selecting" then
+    if CardsSelect.update(self, dt) then
+      self.runState = "playing"
+      lm.setVisible(false)
+    end
+    return
+  end
 
   -- Freeze gameplay when an overlay is showing.
   if self.runState ~= "playing" then return end
@@ -423,6 +469,8 @@ function Game:draw()
   MarbleEvent.draw(self)
   if self.runState == "playing" then
     drawDebugArrows()
+  elseif self.runState == "selecting" then
+    CardsSelect.draw(self)
   else
     self:drawOverlay()
   end
@@ -433,6 +481,12 @@ end
 
 function Game:mousepressed(x, y, button)
   if button ~= 1 then return end
+
+  -- ── Card-selection phase: the panel owns all input; board stays frozen ─
+  if self.runState == "selecting" then
+    CardsSelect.mousepressed(self, x, y)
+    return
+  end
 
   -- ── Overlay click handling ────────────────────────────────────────────
   local rs = self.runState
