@@ -119,9 +119,10 @@ function M.doFlip(self)
   local dx, dy = tx - coin.x, ty - coin.y
   local angle  = atan2(dy, dx)
   local power  = sqrt(dx * dx + dy * dy)
+  -- The boss banks its fixed score on landing. The coin is NOT retired: during
+  -- the boss fight coins persist (no restock), so the board stays stable.
   coin:launch(angle, power, BOSS_ARC, nil, function()
     self.bossMarbles = (self.bossMarbles or 0) + FLIP_VALUE
-    coin.used = true
   end)
 end
 

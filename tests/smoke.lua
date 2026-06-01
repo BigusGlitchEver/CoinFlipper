@@ -828,7 +828,7 @@ function M.run()
   check(c, "boss points pending until the coin lands",  Game.bossMarbles == 0)
   for i = 1, 30 do victim:update(0.05) end
   check(c, "boss banks flipValue when its coin lands",  Game.bossMarbles == 211)
-  check(c, "boss flip retires the coin (used)",         victim.used)
+  check(c, "boss flip leaves the coin live (board stays stable)", not victim.used)
   check(c, "boss-flipped coin lands inside the board",
     victim.x >= Game._L.boardX and victim.x <= Game._L.boardX + Game._L.boardW and
     victim.y >= Game._L.boardY and victim.y <= Game._L.boardY + Game._L.boardH)
