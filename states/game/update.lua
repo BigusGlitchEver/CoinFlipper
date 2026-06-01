@@ -69,7 +69,24 @@ function M.run(self, dt)
     local outcome = Boss.check(self)
     if outcome == "player" then
       Lifecycle.setRunState(self, "boss_win")
+      return
     elseif outcome == "boss" then
+      Lifecycle.setRunState(self, "boss_lose")
+      return
+    end
+    -- Out of coins: once everything has settled (nothing flipping) and no
+    -- clickable coins remain, the player can no longer score — the board never
+    -- restocks during the boss fight — so the fight is lost.
+    local anyFlipping, anyClickable = false, false
+    for i = 1, #self.coins do
+      local cc = self.coins[i]
+      if cc.flipping then
+        anyFlipping = true
+      elseif not cc.used then
+        anyClickable = true
+      end
+    end
+    if not anyFlipping and not anyClickable then
       Lifecycle.setRunState(self, "boss_lose")
     end
     return

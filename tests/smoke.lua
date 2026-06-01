@@ -843,6 +843,15 @@ function M.run()
   Boss.update(emptyBg, 3.0)
   check(c, "boss with empty board scores abstractly", emptyBg.bossMarbles == 211)
 
+  -- Running out of coins mid-fight ends it as a loss: with every coin retired
+  -- and nothing in flight, the player can no longer score.
+  Game:enter(nil, "Grandma")
+  Game.runState = "boss_fight"
+  Boss.onFightStart(Game)
+  for i = 1, #Game.coins do Game.coins[i].used = true end
+  Game:update(0.016)
+  check(c, "boss fight: out of coins -> boss_lose", Game.runState == "boss_lose")
+
   -- Integration: challenging the boss from the prompt must enter boss_fight
   -- without error (regression guard for the loadFloorBoard call-order bug).
   -- CHALLENGE is the left button of the prompt's two-button box (219,408,175,38).
