@@ -1,7 +1,7 @@
--- data/coins/pancakes.lua
+-- data/board_coins/pancakes.lua
 -- Slow lift, long floaty hang, tight sweet spot. High reward, hard to place.
 
-local R = require("data.coins.regions")
+local R = require("data.board_coins.regions")
 
 return {
   id                 = 'pancakes',

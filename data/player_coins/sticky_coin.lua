@@ -4,6 +4,7 @@
 local Degradation = require("data.player_coins.coin_degradation")
 
 return {
+  id          = "sticky_coin",
   name        = "Sticky Coin",
   description = "Tacky but tough. Lasts a good while before it breaks.",
   rarity      = "common",

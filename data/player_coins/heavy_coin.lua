@@ -5,6 +5,7 @@
 local Degradation = require("data.player_coins.coin_degradation")
 
 return {
+  id          = "heavy_coin",
   name        = "Heavy Coin",
   description = "Dense and unforgiving. Wears twice as fast.",
   rarity      = "uncommon",

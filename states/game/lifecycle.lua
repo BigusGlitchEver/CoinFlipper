@@ -7,7 +7,7 @@
 
 local Services    = require("services")
 local Map         = require("states.map")
-local Items       = require("data.flip_items")
+local Items       = require("data.board_coins")
 local C           = require("states.game.config")
 local F           = require("states.game.fonts")
 local L           = require("states.game.layout")

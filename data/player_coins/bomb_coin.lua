@@ -5,6 +5,7 @@
 local Degradation = require("data.player_coins.coin_degradation")
 
 return {
+  id          = "bomb_coin",
   name        = "Bomb Coin",
   description = "Volatile. When it breaks it detonates nearby coins.",
   rarity      = "uncommon",

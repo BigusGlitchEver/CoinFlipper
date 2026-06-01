@@ -6,6 +6,7 @@
 local Degradation = require("data.player_coins.coin_degradation")
 
 return {
+  id          = "lucky_coin",
   name        = "Lucky Coin",
   description = "A wild card. Its break point is random each time (2–8 flips).",
   rarity      = "uncommon",

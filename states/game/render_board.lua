@@ -7,7 +7,7 @@ local C    = require("states.game.config")
 local L    = require("states.game.layout")
 local F    = require("states.game.fonts")
 local Flip = require("states.game.flip")
-local Items = require("data.flip_items")
+local Items = require("data.board_coins")
 
 local lg    = love.graphics
 local max   = math.max

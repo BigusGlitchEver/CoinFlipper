@@ -1,7 +1,7 @@
--- data/coins/toast.lua
+-- data/board_coins/toast.lua
 -- Large easy slice. Big dead zone, slow floaty flight.
 
-local R = require("data.coins.regions")
+local R = require("data.board_coins.regions")
 
 return {
   id                 = 'toast',

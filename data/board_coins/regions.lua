@@ -1,6 +1,6 @@
--- data/coins/regions.lua
+-- data/board_coins/regions.lua
 -- Shared collision-region grids referenced by the individual coin files in
--- data/coins/. Authored once here; each coin file picks the grid that matches
+-- data/board_coins/. Authored once here; each coin file picks the grid that matches
 -- its intended feel (DEFAULT = standard 3x3, EASY = big dead zone, MINI = huge
 -- dead zone). Direction is data-driven per region; there is NO auto-aim.
 --

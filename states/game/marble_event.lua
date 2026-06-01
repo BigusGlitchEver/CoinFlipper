@@ -25,7 +25,7 @@
 local L     = require("states.game.layout")
 local Coin  = require("entities.coin")
 local Tiers = require("data.coin_tiers")
-local Items = require("data.flip_items")
+local Items = require("data.board_coins")
 
 local lg     = love.graphics
 local random = math.random
@@ -177,7 +177,7 @@ local function landBurstCoin(self, s)
   c.itemType  = "gold_coin"        -- the GOLD coin type (not an egg: no split)
   c.tier      = 0                  -- full value, gold fill
   c.golden    = true
-  c.scoreMult = gold.score_mult    -- single source: data/coins/gold_coin.lua
+  c.scoreMult = gold.score_mult    -- single source: data/board_coins/gold_coin.lua
   c.isSpawned = true               -- spawned coins never multiply / split
   self.coins[#self.coins + 1] = c
 

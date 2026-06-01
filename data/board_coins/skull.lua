@@ -1,7 +1,7 @@
--- data/coins/skull.lua
+-- data/board_coins/skull.lua
 -- Small, hair-trigger, fast. The hard skull.
 
-local R = require("data.coins.regions")
+local R = require("data.board_coins.regions")
 
 return {
   id                 = 'skull',

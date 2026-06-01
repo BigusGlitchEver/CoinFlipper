@@ -5,6 +5,7 @@
 local Degradation = require("data.player_coins.coin_degradation")
 
 return {
+  id          = "glass_coin",
   name        = "Glass Coin",
   description = "Beautiful and fragile. Shatters on its first scoring flip.",
   rarity      = "rare",

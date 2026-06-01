@@ -1,7 +1,7 @@
--- data/coins/hard_coin.lua
+-- data/board_coins/hard_coin.lua
 -- Same size as Coin; hair-trigger outer zone, fast flight.
 
-local R = require("data.coins.regions")
+local R = require("data.board_coins.regions")
 
 return {
   id                 = 'hard_coin',

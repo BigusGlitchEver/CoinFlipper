@@ -5,7 +5,7 @@
 local C     = require("states.game.config")
 local L     = require("states.game.layout")
 local Spawn = require("states.game.spawn")
-local Items = require("data.flip_items")
+local Items = require("data.board_coins")
 local Tiers = require("data.coin_tiers")
 
 local sqrt  = math.sqrt
@@ -54,7 +54,7 @@ M.resolveShot = resolveShot
 -- two-zone curve; this applies the coin item's optional power_scale (e.g. the
 -- gold coin's 0.5 -> half distance). Both the live trajectory preview
 -- (render_board) AND the real launch (fireFlip) call this, so the red aimer
--- always matches the actual flight. Edit reach per coin in data/coins/<id>.lua.
+-- always matches the actual flight. Edit reach per coin in data/board_coins/<id>.lua.
 local function shotFor(item, offDist)
   local power, arc = resolveShot(item, offDist)
   local scale = (item and item.power_scale) or 1

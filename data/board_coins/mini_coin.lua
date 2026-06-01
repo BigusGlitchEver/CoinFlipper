@@ -1,7 +1,7 @@
--- data/coins/mini_coin.lua
+-- data/board_coins/mini_coin.lua
 -- Tiny coin, huge dead zone, gentle ramp. Most forgiving.
 
-local R = require("data.coins.regions")
+local R = require("data.board_coins.regions")
 
 return {
   id                 = 'mini_coin',

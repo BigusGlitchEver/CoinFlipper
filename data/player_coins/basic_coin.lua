@@ -4,6 +4,7 @@
 local Degradation = require("data.player_coins.coin_degradation")
 
 return {
+  id          = "basic_coin",
   name        = "Basic Coin",
   description = "A dependable coin. It never wears out.",
   rarity      = "common",

@@ -5,6 +5,7 @@
 local Degradation = require("data.player_coins.coin_degradation")
 
 return {
+  id          = "split_coin",
   name        = "Split Coin",
   description = "A brittle brown coin. When it breaks it spawns two eggs.",
   rarity      = "common",

@@ -5,7 +5,7 @@
 local C     = require("states.game.config")
 local L     = require("states.game.layout")
 local Coin  = require("entities.coin")
-local Items = require("data.flip_items")
+local Items = require("data.board_coins")
 
 local floor   = math.floor
 local max     = math.max
@@ -202,7 +202,7 @@ function M.spawnCoinsAt(self, x, y, count, tier)
     local c = Coin(nx, ny, cr)
     c.isSpawned = true   -- spawned coins never produce further multiplication
     -- Default: tier 1 (blue fill, 0.75× mult). 1-in-5 chance the coin is the
-    -- GOLD coin type (data/coins/gold_coin.lua): tier 0, gold fill, half reach,
+    -- GOLD coin type (data/board_coins/gold_coin.lua): tier 0, gold fill, half reach,
     -- and its score multiplier sourced from that one file.
     if lrandom(5) == 1 then
       local gold  = Items.byId("gold_coin")

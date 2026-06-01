@@ -1,8 +1,8 @@
--- data/coins/egg.lua
+-- data/board_coins/egg.lua
 -- Medium coin. Balanced control, the standard egg. Eggs are the only coin type
 -- that splits into extra coins when hit by a chain reaction (see flip.lua).
 
-local R = require("data.coins.regions")
+local R = require("data.board_coins.regions")
 
 return {
   id                 = 'egg',

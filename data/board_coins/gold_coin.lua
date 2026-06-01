@@ -1,4 +1,4 @@
--- data/coins/gold_coin.lua
+-- data/board_coins/gold_coin.lua
 -- The rare GOLD coin. Spawned by egg splits and by the Special Marble Event.
 -- It flies like a normal Coin but is deliberately reined in:
 --
@@ -9,9 +9,9 @@
 --   score_mult  = 5    -> worth 5x on a scoring hit (set on the coin at spawn).
 --   golden      = true -> drawn as a distinct gold disc (entities/coin.lua).
 --
--- Everything else mirrors data/coins/coin.lua.
+-- Everything else mirrors data/board_coins/coin.lua.
 
-local R = require("data.coins.regions")
+local R = require("data.board_coins.regions")
 
 return {
   id                 = 'gold_coin',

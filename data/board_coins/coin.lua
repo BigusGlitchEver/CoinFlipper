@@ -1,4 +1,4 @@
--- data/coins/coin.lua
+-- data/board_coins/coin.lua
 -- The standard Coin. This file is the reference for the coin-definition schema:
 --
 --   id / name / tier   : identity + difficulty tag
@@ -7,7 +7,7 @@
 --                        zones, in normalized contact distance (0=center,1=edge)
 --   inner_* / outer_*  : power (pixel distance) and arc (pixel height) curves
 --   flight_time        : seconds of flight animation
---   regions            : collision/direction grid (see data/coins/regions.lua)
+--   regions            : collision/direction grid (see data/board_coins/regions.lua)
 --   power_scale        : OPTIONAL multiplier on launch distance (default 1).
 --                        Applied by Flip.shotFor so the aimer AND the real
 --                        flight always agree. Edit this to make a coin reach
@@ -15,7 +15,7 @@
 --   score_mult         : OPTIONAL scoring multiplier applied at creation
 --                        (default 1).
 
-local R = require("data.coins.regions")
+local R = require("data.board_coins.regions")
 
 return {
   id                 = 'coin',

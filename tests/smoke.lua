@@ -36,7 +36,7 @@ local SOURCES = {
   "components/marbles/bank.lua",
   "data/buildings.lua",
   "data/cards.lua",
-  "data/flip_items.lua",
+  "data/board_coins.lua",
   "data/coin_tiers.lua",
   "helpers/probability.lua",
   "states/game/boss.lua",
@@ -54,6 +54,7 @@ local SOURCES = {
   "data/player_coins/lucky_coin.lua",
   "data/player_coins/glass_coin.lua",
   "data/player_coins/sticky_coin.lua",
+  "data/player_coins.lua",
   "entities/player_coin.lua",
 }
 
@@ -147,7 +148,7 @@ function M.run()
   -- 4e-4g) Bounce: coin launched from 5px off the left wall, aimed left (pi),
   --        power 200. Should reflect off left wall and land inside the board.
   local CoinCls4 = require("entities.coin")
-  local Items4   = require("data.flip_items")
+  local Items4   = require("data.board_coins")
   local coinItem4 = Items4.byId("coin")
   local bCoin = CoinCls4(L.boardX + 5, L.boardY + L.boardH / 2, 14)
   bCoin:launch(math.pi, 200, 60, coinItem4, nil,
@@ -589,7 +590,7 @@ function M.run()
   -- ---------- (4) Region map + circle press + power/arc curves ----------
   print("\n[4/4] Coin:regionAt + Coin:pressedBy + Coin:launch:")
   local Coin   = require("entities.coin")
-  local Items  = require("data.flip_items")
+  local Items  = require("data.board_coins")
   local cos    = math.cos
   local sin    = math.sin
   local abs    = math.abs
@@ -965,6 +966,20 @@ function M.run()
   end
   check(c, "replenish ignores broken coins (board refilled past debris)",
     liveAfter >= Config.MIN_BOARD_COINS, "liveAfter=" .. liveAfter)
+
+  -- Player-coin registry: aggregates all 7 player coins and looks them up by id
+  -- (the data hook the loadout / picking UI will read from).
+  local PlayerCoins = require("data.player_coins")
+  check(c, "player_coins registry lists 7 coins", #PlayerCoins.coins == 7,
+    "count=" .. #PlayerCoins.coins)
+  check(c, "player_coins byId finds split_coin",
+    PlayerCoins.byId("split_coin") ~= nil
+    and PlayerCoins.byId("split_coin").breakPoint == 4)
+  check(c, "player_coins byId unknown id -> nil", PlayerCoins.byId("nope") == nil)
+  -- Board coins are still reachable under the new board_coins registry name.
+  local BoardCoins = require("data.board_coins")
+  check(c, "board_coins registry still resolves egg",
+    BoardCoins.byId("egg") ~= nil)
 
   print("")
   print(string.format("RESULT: %d passed, %d failed", c.pass, c.fail))

@@ -1,7 +1,7 @@
--- data/coins/easy_coin.lua
+-- data/board_coins/easy_coin.lua
 -- Large dead zone; forgiving. Edge identical to Coin edge.
 
-local R = require("data.coins.regions")
+local R = require("data.board_coins.regions")
 
 return {
   id                 = 'easy_coin',

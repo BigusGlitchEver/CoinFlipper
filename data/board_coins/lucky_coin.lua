@@ -1,7 +1,7 @@
--- data/coins/lucky_coin.lua
+-- data/board_coins/lucky_coin.lua
 -- Same flight as Coin; its edge is a bonus effect, not harder physics.
 
-local R = require("data.coins.regions")
+local R = require("data.board_coins.regions")
 
 return {
   id                 = 'lucky_coin',
