@@ -815,6 +815,30 @@ function M.run()
   Game.bossScoreMult = 1
   L.zones = realZonesB
 
+  -- Boss flip grabs a live board coin and banks FLIP_VALUE when it lands (the
+  -- score is the schedule; the visible flip is flavour). Points are pending
+  -- until the coin lands, then the coin is retired.
+  Game:enter(nil, "Grandma")
+  Game.runState = "boss_fight"
+  Boss.onFightStart(Game)
+  local victim = require("entities.coin")(Game._L.boardX + 30, Game._L.boardY + 30, 14)
+  Game.coins = { victim }
+  Boss.update(Game, 3.0)                      -- fire the first interval
+  check(c, "boss flip launches a live coin",            victim.flipping)
+  check(c, "boss points pending until the coin lands",  Game.bossMarbles == 0)
+  for i = 1, 30 do victim:update(0.05) end
+  check(c, "boss banks flipValue when its coin lands",  Game.bossMarbles == 211)
+  check(c, "boss flip retires the coin (used)",         victim.used)
+  check(c, "boss-flipped coin lands inside the board",
+    victim.x >= Game._L.boardX and victim.x <= Game._L.boardX + Game._L.boardW and
+    victim.y >= Game._L.boardY and victim.y <= Game._L.boardY + Game._L.boardH)
+
+  -- With no eligible coin the boss still scores (stays on its 5-minute pace).
+  local emptyBg = { coins = {} }
+  Boss.onFightStart(emptyBg)
+  Boss.update(emptyBg, 3.0)
+  check(c, "boss with empty board scores abstractly", emptyBg.bossMarbles == 211)
+
   -- Integration: challenging the boss from the prompt must enter boss_fight
   -- without error (regression guard for the loadFloorBoard call-order bug).
   -- CHALLENGE is the left button of the prompt's two-button box (219,408,175,38).
