@@ -27,6 +27,14 @@ local BROKEN_EDGE = { 0.30, 0.30, 0.30 }
 local CRACK_COL   = { 0.18, 0.18, 0.18 }
 local TILT        = rad(15)   -- each half rotates this much (opposing)
 
+-- One-flip-from-breaking crack: a dark-ink zigzag across ~half the coin face.
+-- Points are coin-local (relative to centre, scaled by radius), so the crack
+-- scales with any coin size. Drawn over the live coin (NOT the broken state).
+local NEAR_CRACK_COL = { 0x2A/255, 0x1A/255, 0x0A/255, 0.75 }
+local NEAR_CRACK_PTS = {
+  { -0.15, -0.55 }, { 0.10, -0.15 }, { -0.10, 0.20 }, { 0.15, 0.55 },
+}
+
 function PlayerCoin:new(def, x, y, radius)
   self.def      = def
   self.x        = x or 0
@@ -94,6 +102,16 @@ function PlayerCoin:_drawBroken()
   lg.setColor(1, 1, 1, 1)
 end
 
+-- True when the coin is exactly one scoring flip from breaking (and not yet
+-- broken): (breakPoint - scoringFlips) == 1. Driven entirely by the degradation
+-- tracker already on the coin — breakPoint and the scoring-flip count (calls)
+-- both live there. Coins with no break point (e.g. Basic) never crack.
+function PlayerCoin:isCracked()
+  if self.broken then return false end
+  local t = self.tracker
+  return t ~= nil and t.breakPoint ~= nil and (t.breakPoint - t.calls) == 1
+end
+
 function PlayerCoin:draw()
   if self.broken then
     self:_drawBroken()
@@ -105,6 +123,21 @@ function PlayerCoin:draw()
   lg.setColor(0.20, 0.20, 0.20)
   lg.setLineWidth(2)
   lg.circle("line", self.x, self.y, self.radius)
+
+  -- One flip from breaking: draw the half-face crack over the coin (before any
+  -- overlay effects). Hardcoded zigzag points, scaled to the coin radius.
+  if self:isCracked() then
+    local x, y, r = self.x, self.y, self.radius
+    lg.setColor(NEAR_CRACK_COL)
+    lg.setLineWidth(2)
+    local p = NEAR_CRACK_PTS
+    lg.line(
+      x + p[1][1] * r, y + p[1][2] * r,
+      x + p[2][1] * r, y + p[2][2] * r,
+      x + p[3][1] * r, y + p[3][2] * r,
+      x + p[4][1] * r, y + p[4][2] * r)
+  end
+
   lg.setColor(1, 1, 1, 1)
 end
 

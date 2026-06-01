@@ -931,6 +931,22 @@ function M.run()
   local gc = PlayerCoin(Glass, 100, 100, 24)
   check(c, "player_coin breaks via onScore", gc:onScore() == true and gc.broken == true)
 
+  -- Crack visual condition: one scoring flip from breaking (data-driven).
+  local Bomb = require("data.player_coins.bomb_coin")
+  check(c, "crack: glass coin cracked on entry (breakPoint 1)",
+    PlayerCoin(Glass, 0, 0, 24):isCracked() == true)
+  check(c, "crack: basic coin never cracks (no break point)",
+    PlayerCoin(Basic, 0, 0, 24):isCracked() == false)
+  local bombCrack = PlayerCoin(Bomb, 0, 0, 24)   -- breakPoint 3, +1/flip
+  check(c, "crack: bomb not cracked fresh",          bombCrack:isCracked() == false)
+  bombCrack:onScore()
+  check(c, "crack: bomb not cracked after 1 flip",   bombCrack:isCracked() == false)
+  bombCrack:onScore()
+  check(c, "crack: bomb cracked after 2nd flip (1 left)", bombCrack:isCracked() == true)
+  bombCrack:onScore()
+  check(c, "crack: broken coin is not cracked",
+    bombCrack.broken == true and bombCrack:isCracked() == false)
+
   -- Tool ignores broken coins. Coin at (400,360), tool at (400,400): dist 40 is
   -- inside toolR+radius (60) and clear of the dist>1 guard, so it WOULD engage
   -- when live — but a broken coin engages 0.
