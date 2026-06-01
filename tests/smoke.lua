@@ -42,6 +42,10 @@ local SOURCES = {
   "states/game/boss.lua",
   "states/game/overlays.lua",
   "states/game/card_effects.lua",
+  "states/game/hover.lua",
+  "states/game/lifecycle.lua",
+  "states/game/update.lua",
+  "states/game/input.lua",
 }
 
 function M.run()
