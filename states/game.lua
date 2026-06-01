@@ -31,6 +31,7 @@ local RenderBoard = require("states.game.render_board")
 local MarbleEvent = require("states.game.marble_event")
 local Overlays    = require("states.game.overlays")
 local CardsSelect = require("states.game.cards_select")
+local CoinsSelect = require("states.game.coins_select")
 local Hover       = require("states.game.hover")
 local Lifecycle   = require("states.game.lifecycle")
 local Update      = require("states.game.update")
@@ -62,6 +63,8 @@ function Game:draw()
     Overlays.drawDebugArrows()
   elseif rs == "selecting" then
     CardsSelect.draw(self)
+  elseif rs == "coins_selecting" then
+    CoinsSelect.draw(self)
   else
     Overlays.draw(self)
   end

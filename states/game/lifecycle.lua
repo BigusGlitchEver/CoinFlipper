@@ -15,6 +15,7 @@ local Spawn       = require("states.game.spawn")
 local MarbleEvent = require("states.game.marble_event")
 local Boss        = require("states.game.boss")
 local CardsSelect = require("states.game.cards_select")
+local CoinsSelect = require("states.game.coins_select")
 local Cards       = require("states.game.cards")
 local CardEffects = require("states.game.card_effects")
 local CardPanel   = require("ui.card_panel")
@@ -46,6 +47,16 @@ local M = {}
 function M.enterSelecting(self)
   self.runState = "selecting"
   CardsSelect.openForFloor(self.floor)
+  lm.setVisible(true)
+end
+
+-- Run-start COIN selection: opens AFTER the player confirms their cards
+-- ("LET'S GO!"). The board stays frozen until they confirm coins ("CONTINUE"),
+-- then Floor 1 begins. This is the only place coin selection appears — never
+-- between floors. (Placeholder screen; see coins_select.lua.)
+function M.enterCoinSelect(self)
+  self.runState = "coins_selecting"
+  CoinsSelect.open(self)
   lm.setVisible(true)
 end
 
@@ -108,12 +119,11 @@ function M.resetFloor(self)
   self.coins          = Spawn.scatterBoard()
   self.runState       = "playing"
   MarbleEvent.onFloorStart()
-  -- New floor: open the card-selection phase (frozen) BEFORE play resumes.
-  if TEST_MODE then
-    lm.setVisible(false)
-  else
-    M.enterSelecting(self)
-  end
+  -- Floors 2/3 begin immediately: card + coin selection happen ONCE at run
+  -- start, never between floors. Re-apply the run's card effects to the freshly
+  -- loaded board (cards carry through the whole run without re-selection).
+  M.rebuildCardPanel(self)
+  lm.setVisible(false)
 end
 
 -- Clears and repopulates the sidebar CardPanel from Cards.activeDefs, then
@@ -191,9 +201,12 @@ function M.enter(self, houseName)
   -- Card-selection phase setup (pre-allocates its layout tables). Floor 1 of a
   -- fresh run opens the panel with nothing selected; tests skip the phase.
   CardsSelect.init(self)
+  CoinsSelect.init(self)
   if TEST_MODE then
     lm.setVisible(false)
   else
+    -- Run start: card select first; on confirm the update loop opens coin
+    -- select; on its confirm, Floor 1 begins.
     M.enterSelecting(self)
   end
 end

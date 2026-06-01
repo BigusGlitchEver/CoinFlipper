@@ -9,6 +9,7 @@ local C           = require("states.game.config")
 local MarbleEvent = require("states.game.marble_event")
 local Boss        = require("states.game.boss")
 local CardsSelect = require("states.game.cards_select")
+local CoinsSelect = require("states.game.coins_select")
 local Hover       = require("states.game.hover")
 local Lifecycle   = require("states.game.lifecycle")
 
@@ -21,10 +22,19 @@ local M = {}
 function M.run(self, dt)
   self.toolX, self.toolY = lm.getPosition()
 
-  -- Card-selection phase: only the panel's slide animation advances. When the
-  -- slide-DOWN finishes (player confirmed), the floor begins.
+  -- Run-start CARD selection: only the panel's slide animation advances. When
+  -- the player confirms ("LET'S GO!"), open the COIN selection screen next.
   if self.runState == "selecting" then
     if CardsSelect.update(self, dt) then
+      Lifecycle.enterCoinSelect(self)
+    end
+    return
+  end
+
+  -- Run-start COIN selection (placeholder): when the player confirms
+  -- ("CONTINUE"), Floor 1 begins — apply the run's card effects as it starts.
+  if self.runState == "coins_selecting" then
+    if CoinsSelect.update(self, dt) then
       self.runState = "playing"
       Lifecycle.rebuildCardPanel(self)
       lm.setVisible(false)

@@ -13,6 +13,7 @@ local Flip         = require("states.game.flip")
 local MarbleEvent  = require("states.game.marble_event")
 local Overlays     = require("states.game.overlays")
 local CardsSelect  = require("states.game.cards_select")
+local CoinsSelect  = require("states.game.coins_select")
 local Hover        = require("states.game.hover")
 local Lifecycle    = require("states.game.lifecycle")
 
@@ -29,9 +30,13 @@ local M = {}
 function M.mousepressed(self, x, y, button)
   if button ~= 1 then return end
 
-  -- ── Card-selection phase: the panel owns all input; board stays frozen ─
+  -- ── Run-start selection phases: the panel owns all input; board frozen ─
   if self.runState == "selecting" then
     CardsSelect.mousepressed(self, x, y)
+    return
+  end
+  if self.runState == "coins_selecting" then
+    CoinsSelect.mousepressed(self, x, y)
     return
   end
 
@@ -136,6 +141,8 @@ end
 function M.mousemoved(self, x, y)
   if self.runState == "selecting" then
     CardsSelect.mousemoved(self, x, y)
+  elseif self.runState == "coins_selecting" then
+    CoinsSelect.mousemoved(self, x, y)
   end
 end
 

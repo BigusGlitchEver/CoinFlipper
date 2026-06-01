@@ -46,6 +46,7 @@ local SOURCES = {
   "states/game/lifecycle.lua",
   "states/game/update.lua",
   "states/game/input.lua",
+  "states/game/coins_select.lua",
   "data/player_coins/coin_degradation.lua",
   "data/player_coins/basic_coin.lua",
   "data/player_coins/split_coin.lua",
@@ -980,6 +981,26 @@ function M.run()
   local BoardCoins = require("data.board_coins")
   check(c, "board_coins registry still resolves egg",
     BoardCoins.byId("egg") ~= nil)
+
+  -- ---------- (Run-start coin-select placeholder) ----------
+  print("\n[coins-select] Placeholder coin screen (run start only):")
+  local CoinsSelect = require("states.game.coins_select")
+  CoinsSelect.init({})
+  CoinsSelect.open({})
+  check(c, "coins_select: update false during slide-in",
+    CoinsSelect.update({}, 0.05) == false)
+  for _ = 1, 10 do CoinsSelect.update({}, 0.05) end   -- finish slide-in (phase "open")
+  local b = CoinsSelect.btn
+  -- A click off the CONTINUE button is swallowed but does NOT confirm.
+  check(c, "coins_select: off-button click swallowed",
+    CoinsSelect.mousepressed({}, b.x - 60, b.y - 60) == true)
+  check(c, "coins_select: not confirmed after off-click",
+    CoinsSelect.update({}, 0.05) == false)
+  -- Clicking CONTINUE slides out, then update returns true once (start Floor 1).
+  CoinsSelect.mousepressed({}, b.x + 1, b.y + 1)
+  local coinConfirmed = false
+  for _ = 1, 12 do if CoinsSelect.update({}, 0.05) then coinConfirmed = true end end
+  check(c, "coins_select: CONTINUE confirms -> starts Floor 1", coinConfirmed)
 
   print("")
   print(string.format("RESULT: %d passed, %d failed", c.pass, c.fail))
