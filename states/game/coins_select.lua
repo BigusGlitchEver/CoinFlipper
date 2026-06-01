@@ -47,7 +47,8 @@ local SAMPLE_COUNTS = {
 
 local CS = {}
 
-CS.phase      = "idle"     -- "idle" | "in" | "open" | "out"
+CS.phase         = "idle"     -- "idle" | "in" | "open" | "out"
+CS.selectedCoins = {}         -- ordered list saved when overlay closes / CONTINUE hits
 CS.animTime   = 0
 CS.slideY     = SCREEN_H    -- vertical offset; SCREEN_H = fully off-screen below
 CS.fBtn       = nil
@@ -205,6 +206,14 @@ function CS.mousepressed(gameState, x, y)
     return true
   end
   if inRect(x, y, CS.btn) then
+    -- Snapshot the tray before sliding out.
+    -- TODO: pass selectedCoins to spawn system when floor begins
+    CS.selectedCoins = CS.collection and CS.collection:getSelectedCoins() or {}
+    local names = {}
+    for i, slot in ipairs(CS.selectedCoins) do
+      names[i] = slot.def and slot.def.name or "?"
+    end
+    print("Selected coins:", table.concat(names, ", "))
     CS.phase    = "out"
     CS.animTime = 0
     return true

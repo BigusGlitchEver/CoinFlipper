@@ -1046,15 +1046,51 @@ function M.run()
 
   -- CoinCollection widget in isolation.
   local CoinCollection = require("ui.coin_collection")
+  local defA = { id = "test_a", name = "Test A", color = { 1, 0, 0 }, breakPoint = 3 }
+  local defB = { id = "test_b", name = "Test B", color = { 0, 1, 0 }, breakPoint = nil }
   local widget = CoinCollection({
-    { def = { name = "Test", color = { 1, 0, 0 } }, count = 7 },
-    { def = { name = "Zero", color = { 0, 1, 0 } }, count = 0 },
+    { def = defA, count = 6 },   -- enough to fill the 5-slot tray alone
+    { def = defB, count = 2 },
   })
   check(c, "coin_collection: starts closed", widget:isOpen() == false)
   check(c, "coin_collection: click ignored while closed",
     widget:mousepressed(10, 10) == false)
   widget:open()
   check(c, "coin_collection: open()", widget:isOpen() == true)
+  check(c, "coin_collection: tray empty on open", #widget.tray == 0)
+  check(c, "coin_collection: available matches inventory on open",
+    widget.available[1] == 6 and widget.available[2] == 2)
+
+  -- Adding via _addToTray (direct, since draw must run for hit boxes).
+  widget:_addToTray(1)
+  check(c, "coin_collection: add to tray",          #widget.tray == 1)
+  check(c, "coin_collection: available decrements", widget.available[1] == 5)
+  widget:_addToTray(1); widget:_addToTray(1); widget:_addToTray(1); widget:_addToTray(1)
+  check(c, "coin_collection: tray fills to 5",      #widget.tray == 5)
+  widget:_addToTray(2)   -- 6th add should be ignored (tray full)
+  check(c, "coin_collection: tray capped at 5",     #widget.tray == 5)
+  check(c, "coin_collection: defB not added when full", widget.available[2] == 2)
+
+  -- getSelectedCoins returns a snapshot.
+  local sel = widget:getSelectedCoins()
+  check(c, "coin_collection: getSelectedCoins length", #sel == 5)
+  check(c, "coin_collection: getSelectedCoins has defs", sel[1].def == defA)
+
+  -- Removing from tray restores available.
+  local avBefore = widget.available[1]
+  widget:_removeFromTray(1)
+  check(c, "coin_collection: remove from tray",      #widget.tray == 4)
+  check(c, "coin_collection: remove restores avail", widget.available[1] == avBefore + 1)
+
+  -- Tray persists across close/open; available is recalculated correctly.
+  widget:close()
+  widget:open()
+  check(c, "coin_collection: tray persists across close/open", #widget.tray == 4)
+  -- 4 of defA in tray → available[1] = 6 - 4 = 2
+  check(c, "coin_collection: available recalculated on reopen",
+    widget.available[1] == widget.inventory[1].count - 4)
+
+  -- X and Escape.
   check(c, "coin_collection: X click closes",
     widget:mousepressed(widget.closeX + widget.closeSize * 0.5,
                         widget.closeY + widget.closeSize * 0.5) == true
