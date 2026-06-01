@@ -134,9 +134,12 @@ function M.replenishCoins(self)
   local resting = 0
   for i = 1, #self.coins do
     local c = self.coins[i]
-    -- Broken player coins are inert debris — they never count toward the board
-    -- minimum, so the replenish system ignores them here.
-    if not c.flipping and not c.used and not c.broken then resting = resting + 1 end
+    -- Only food coins count toward the board minimum. Player coins (isPlayerCoin)
+    -- and broken coins are excluded so food coins replenish independently of
+    -- however many player coins the player brought onto the board.
+    if not c.flipping and not c.used and not c.broken and not c.isPlayerCoin then
+      resting = resting + 1
+    end
   end
   if resting >= MIN_BOARD_COINS then return end
   local toastR = floor(L.coinR * 1.15)
@@ -168,6 +171,44 @@ function M.replenishCoins(self)
       if ok then
         local c = Coin(x, y, cr)
         c.itemType = spec.itemType
+        self.coins[#self.coins + 1] = c
+        break
+      end
+    end
+  end
+end
+
+-- Spawns one Coin entity per coin in self.selectedPlayerCoins onto the board,
+-- scattered in the same zone as food coins. Player coins are regular Coin
+-- entities with isPlayerCoin = true so replenish ignores them; breakPoint and
+-- scoringFlips are initialized from the coin definition's data.
+-- Player coins fly with standard coin physics (falls back to activeCoinItem
+-- when their itemType has no board-coin entry, which is intentional).
+function M.spawnPlayerCoins(self)
+  local selected = self.selectedPlayerCoins
+  if not selected or #selected == 0 then return end
+  local cr          = L.coinR
+  local maxAttempts = 80
+  for _, slot in ipairs(selected) do
+    local def = slot.def
+    if not def then break end
+    for attempt = 1, maxAttempts do
+      local x, y = randStartPoint(cr)
+      local ok = not inAnyZone(x, y, cr)
+      if ok then
+        for j = 1, #self.coins do
+          local c = self.coins[j]
+          local dx, dy = x - c.x, y - c.y
+          local sep = cr + c.radius + 12
+          if (dx * dx + dy * dy) < (sep * sep) then ok = false; break end
+        end
+      end
+      if ok then
+        local c          = Coin(x, y, cr)
+        c.itemType       = def.id or "coin"
+        c.isPlayerCoin   = true
+        c.breakPoint     = def.breakPoint   -- nil = Basic (never breaks)
+        c.scoringFlips   = 0               -- wear counter, incremented on score
         self.coins[#self.coins + 1] = c
         break
       end

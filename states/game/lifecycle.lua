@@ -61,9 +61,12 @@ function M.enterCoinSelect(self, target)
   lm.setVisible(true)
 end
 
--- Runs when the coin select confirms (CONTINUE). Starts whatever the coin
--- screen was gating: a normal floor, or the boss fight.
+-- Runs when the coin select confirms (CONTINUE). Grabs the player's coin
+-- selection, spawns those coins onto the already-scattered food-coin board,
+-- then starts whatever the coin screen was gating: a normal floor or the boss.
 function M.startAfterCoinSelect(self)
+  self.selectedPlayerCoins = CoinsSelect.getSelectedCoins()
+  Spawn.spawnPlayerCoins(self)
   if self.coinSelectTarget == "boss" then
     Boss.onFightStart(self)
     M.setRunState(self, "boss_fight")

@@ -1102,6 +1102,68 @@ function M.run()
   check(c, "coin_collection: non-Escape key not consumed",
     widget:keypressed("a") == false and widget:isOpen() == true)
 
+  -- ---------- (Player coin spawn wiring) ----------
+  print("\n[player-spawn] spawnPlayerCoins wires selection to the board:")
+  local Spawn       = require("states.game.spawn")
+  local PlayerCoins = require("data.player_coins")
+  local basicDef    = PlayerCoins.byId("basic_coin")
+  local glassDef    = PlayerCoins.byId("glass_coin")
+
+  -- Simulate a game state with food coins already scattered.
+  Game:enter(nil, "Grandma")
+  local foodCount = #Game.coins
+
+  -- Inject a two-coin selection into selectedPlayerCoins.
+  Game.selectedPlayerCoins = {
+    { def = basicDef },
+    { def = glassDef },
+  }
+  Spawn.spawnPlayerCoins(Game)
+
+  check(c, "spawnPlayerCoins appends to existing coins",
+    #Game.coins == foodCount + 2)
+
+  local pc1, pc2
+  for i = foodCount + 1, #Game.coins do
+    local cc = Game.coins[i]
+    if cc.itemType == "basic_coin" then pc1 = cc end
+    if cc.itemType == "glass_coin" then pc2 = cc end
+  end
+  check(c, "player coin has isPlayerCoin flag",   pc1 ~= nil and pc1.isPlayerCoin == true)
+  check(c, "basic breakPoint is nil",             pc1 ~= nil and pc1.breakPoint == nil)
+  check(c, "glass breakPoint == 1",               pc2 ~= nil and pc2.breakPoint == 1)
+  check(c, "scoringFlips starts at 0",            pc1 ~= nil and pc1.scoringFlips == 0)
+  check(c, "player coin is a live, flippable coin",
+    pc1 ~= nil and pc1.used == false and pc1.flipping == false)
+
+  -- replenish should NOT count player coins toward the food minimum.
+  -- Use 2 player coins (not 6) so the board isn't too crowded to place food.
+  Game:enter(nil, "Grandma")
+  Game.selectedPlayerCoins = { { def = basicDef }, { def = glassDef } }
+  Spawn.spawnPlayerCoins(Game)
+  -- Mark all food coins as used so the food-resting count is 0.
+  for i = 1, #Game.coins do
+    if not Game.coins[i].isPlayerCoin then Game.coins[i].used = true end
+  end
+  -- replenish: food resting == 0 → at least one new food coin should appear.
+  Spawn.replenishCoins(Game)
+  local newFood = 0
+  for i = 1, #Game.coins do
+    local cc = Game.coins[i]
+    if not cc.isPlayerCoin and not cc.used and not cc.flipping then
+      newFood = newFood + 1
+    end
+  end
+  check(c, "replenish ignores player coins, restocks food",
+    newFood > 0, "newFood=" .. newFood)
+
+  -- Empty selection spawns nothing.
+  Game:enter(nil, "Grandma")
+  local countBefore2 = #Game.coins
+  Game.selectedPlayerCoins = {}
+  Spawn.spawnPlayerCoins(Game)
+  check(c, "empty selection spawns nothing", #Game.coins == countBefore2)
+
   print("")
   print(string.format("RESULT: %d passed, %d failed", c.pass, c.fail))
   print("===================================")

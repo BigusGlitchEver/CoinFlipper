@@ -206,14 +206,8 @@ function CS.mousepressed(gameState, x, y)
     return true
   end
   if inRect(x, y, CS.btn) then
-    -- Snapshot the tray before sliding out.
-    -- TODO: pass selectedCoins to spawn system when floor begins
+    -- Snapshot the tray; lifecycle.startAfterCoinSelect reads it via getSelectedCoins().
     CS.selectedCoins = CS.collection and CS.collection:getSelectedCoins() or {}
-    local names = {}
-    for i, slot in ipairs(CS.selectedCoins) do
-      names[i] = slot.def and slot.def.name or "?"
-    end
-    print("Selected coins:", table.concat(names, ", "))
     CS.phase    = "out"
     CS.animTime = 0
     return true
@@ -234,6 +228,12 @@ function CS.keypressed(gameState, key)
     return CS.collection:keypressed(key)
   end
   return false
+end
+
+-- Returns the tray snapshot captured when the player last hit CONTINUE.
+-- Called by lifecycle.startAfterCoinSelect to pass the selection to spawn.
+function CS.getSelectedCoins()
+  return CS.selectedCoins or {}
 end
 
 return CS
