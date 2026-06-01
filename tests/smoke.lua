@@ -46,6 +46,15 @@ local SOURCES = {
   "states/game/lifecycle.lua",
   "states/game/update.lua",
   "states/game/input.lua",
+  "data/player_coins/coin_degradation.lua",
+  "data/player_coins/basic_coin.lua",
+  "data/player_coins/split_coin.lua",
+  "data/player_coins/heavy_coin.lua",
+  "data/player_coins/bomb_coin.lua",
+  "data/player_coins/lucky_coin.lua",
+  "data/player_coins/glass_coin.lua",
+  "data/player_coins/sticky_coin.lua",
+  "entities/player_coin.lua",
 }
 
 function M.run()
@@ -863,6 +872,99 @@ function M.run()
   check(c, "boss prompt CHALLENGE -> boss_fight", Game.runState == "boss_fight")
   check(c, "boss fight: player base captured from run", Game.bossPlayerBase == 777)
   check(c, "boss fight: board scattered",               #Game.coins >= 1)
+
+  -- ---------- (Player-coin degradation + broken state) ----------
+  print("\n[coins] Player-coin degradation trackers + broken state:")
+  local Basic  = require("data.player_coins.basic_coin")
+  local Split  = require("data.player_coins.split_coin")
+  local Heavy  = require("data.player_coins.heavy_coin")
+  local Glass  = require("data.player_coins.glass_coin")
+  local Sticky = require("data.player_coins.sticky_coin")
+  local Lucky  = require("data.player_coins.lucky_coin")
+  local PlayerCoin = require("entities.player_coin")
+
+  -- basic: never breaks across many flips.
+  local bt = Basic.newTracker()
+  local basicEverBreaks = false
+  for _ = 1, 12 do if bt:onScore() then basicEverBreaks = true end end
+  check(c, "basic tracker never breaks", not basicEverBreaks)
+
+  -- glass: breaks on the very first scoring flip (grace disabled, breakPoint 1).
+  local gt = Glass.newTracker()
+  check(c, "glass breaks on first scoring flip", gt:onScore() == true)
+
+  -- heavy: grace on call 1, then wear+2 vs breakPoint 3 => breaks on call 2.
+  local ht = Heavy.newTracker()
+  check(c, "heavy safe on first flip",       ht:onScore() == false)
+  check(c, "heavy breaks on second flip",    ht:onScore() == true)
+
+  -- split: first flip safe, breaks on the 4th scoring flip (breakPoint 4).
+  local st = Split.newTracker()
+  check(c, "split safe on flips 1-3",
+    st:onScore() == false and st:onScore() == false and st:onScore() == false)
+  check(c, "split breaks on 4th flip",       st:onScore() == true)
+
+  -- sticky: breaks on the 5th scoring flip (breakPoint 5).
+  local kt = Sticky.newTracker()
+  local stickyFifth = false
+  for i = 1, 5 do stickyFifth = kt:onScore() end
+  check(c, "sticky breaks on 5th flip",      stickyFifth == true)
+
+  -- lucky: break point is rolled per instance (2-8); sample several, expect
+  -- at least two distinct values (1/7 collision chance per pair => ~0 over 12).
+  local first = Lucky.newTracker().breakPoint
+  local sawDifferent = false
+  for _ = 1, 12 do
+    if Lucky.newTracker().breakPoint ~= first then sawDifferent = true; break end
+  end
+  check(c, "lucky breakPoint varies across instances", sawDifferent)
+  local lp = Lucky.newTracker().breakPoint
+  check(c, "lucky breakPoint within 2..8", lp >= 2 and lp <= 8, "bp=" .. tostring(lp))
+
+  -- entity: instantiates, starts unbroken, and flips to broken on the breaking
+  -- score (glass => first onScore breaks it).
+  local pc = PlayerCoin(Basic, 100, 100, 24)
+  check(c, "player_coin instantiates unbroken", pc.broken == false)
+  local gc = PlayerCoin(Glass, 100, 100, 24)
+  check(c, "player_coin breaks via onScore", gc:onScore() == true and gc.broken == true)
+
+  -- Tool ignores broken coins. Coin at (400,360), tool at (400,400): dist 40 is
+  -- inside toolR+radius (60) and clear of the dist>1 guard, so it WOULD engage
+  -- when live — but a broken coin engages 0.
+  local brokenUnderTool = PlayerCoin(Glass, 400, 360, 24)
+  brokenUnderTool.broken = true
+  local scratchB = {}
+  for i = 1, 6 do scratchB[i] = { contactX = 0, contactY = 0, coin = nil } end
+  check(c, "findPressedCoin skips broken coins",
+    Game._findPressedCoin({ brokenUnderTool }, 400, 400, 36, scratchB) == 0)
+  -- Sanity: the same coin un-broken WOULD engage.
+  brokenUnderTool.broken = false
+  check(c, "findPressedCoin engages the same coin when not broken",
+    Game._findPressedCoin({ brokenUnderTool }, 400, 400, 36, scratchB) == 1)
+
+  -- Chain reactions skip broken coins.
+  Game:enter(nil, "Grandma")
+  local landing  = require("entities.coin")(400, 400, 14)
+  local brokenTgt = PlayerCoin(Sticky, 400, 405, 24)
+  brokenTgt.broken = true
+  Game.coins = { brokenTgt }
+  Game._tryChainFlip(Game, landing, 400, 400, 1)
+  check(c, "tryChainFlip does not activate broken coins", brokenTgt.flipping == false)
+
+  -- Replenish ignores broken coins when counting: a board of only broken coins
+  -- counts as empty, so replenish tops it back up above the broken debris.
+  Game:enter(nil, "Grandma")
+  for i = 1, #Game.coins do Game.coins[i] = PlayerCoin(Sticky, 300, 300, 24); Game.coins[i].broken = true end
+  local Spawn  = require("states.game.spawn")
+  local Config = require("states.game.config")
+  Spawn.replenishCoins(Game)
+  local liveAfter = 0
+  for i = 1, #Game.coins do
+    local cc = Game.coins[i]
+    if not cc.broken and not cc.flipping and not cc.used then liveAfter = liveAfter + 1 end
+  end
+  check(c, "replenish ignores broken coins (board refilled past debris)",
+    liveAfter >= Config.MIN_BOARD_COINS, "liveAfter=" .. liveAfter)
 
   print("")
   print(string.format("RESULT: %d passed, %d failed", c.pass, c.fail))

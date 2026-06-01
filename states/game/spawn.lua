@@ -134,7 +134,9 @@ function M.replenishCoins(self)
   local resting = 0
   for i = 1, #self.coins do
     local c = self.coins[i]
-    if not c.flipping and not c.used then resting = resting + 1 end
+    -- Broken player coins are inert debris — they never count toward the board
+    -- minimum, so the replenish system ignores them here.
+    if not c.flipping and not c.used and not c.broken then resting = resting + 1 end
   end
   if resting >= MIN_BOARD_COINS then return end
   local toastR = floor(L.coinR * 1.15)

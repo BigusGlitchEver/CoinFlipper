@@ -76,7 +76,7 @@ local function findPressedCoin(coins, toolX, toolY, toolR, outConflict, isTriang
       local bestCoin, bestD2 = nil, huge
       for i = 1, #coins do
         local coin = coins[i]
-        if not coin.flipping and not coin.used then
+        if not coin.flipping and not coin.used and not coin.broken then
           local dx = tx - coin.x
           local dy = ty - coin.y
           local d2 = dx*dx + dy*dy
@@ -99,7 +99,7 @@ local function findPressedCoin(coins, toolX, toolY, toolR, outConflict, isTriang
   else
     for i = 1, #coins do
       local coin = coins[i]
-      if not coin.flipping and not coin.used then
+      if not coin.flipping and not coin.used and not coin.broken then
         local dx   = coin.x - toolX
         local dy   = coin.y - toolY
         local dist = sqrt(dx*dx + dy*dy)
@@ -283,7 +283,8 @@ tryChainFlip = function(self, landingCoin, lx, ly, depth)
   for i = 1, #self.coins do
     local target = self.coins[i]
     if target ~= landingCoin
-       and not target.flipping then
+       and not target.flipping
+       and not target.broken then
       local dx   = target.x - lx
       local dy   = target.y - ly
       local d2   = dx * dx + dy * dy
