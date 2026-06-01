@@ -47,6 +47,7 @@ local SOURCES = {
   "states/game/update.lua",
   "states/game/input.lua",
   "states/game/coins_select.lua",
+  "ui/coin_collection.lua",
   "data/player_coins/coin_degradation.lua",
   "data/player_coins/basic_coin.lua",
   "data/player_coins/split_coin.lua",
@@ -1001,6 +1002,53 @@ function M.run()
   local coinConfirmed = false
   for _ = 1, 12 do if CoinsSelect.update({}, 0.05) then coinConfirmed = true end end
   check(c, "coins_select: CONTINUE confirms -> starts Floor 1", coinConfirmed)
+
+  -- CHECK COIN COLLECTION opens the overlay; CONTINUE is inert while it's open;
+  -- the X / Escape close it; then CONTINUE works again.
+  CoinsSelect.init({})
+  CoinsSelect.open({})
+  for _ = 1, 10 do CoinsSelect.update({}, 0.05) end   -- reach phase "open"
+  local coll = CoinsSelect.collection
+  local cbtn = CoinsSelect.checkBtn
+  local kbtn = CoinsSelect.btn
+  check(c, "coins_select: overlay starts closed", coll:isOpen() == false)
+  CoinsSelect.mousepressed({}, cbtn.x + 1, cbtn.y + 1)
+  check(c, "coins_select: CHECK opens overlay", coll:isOpen() == true)
+  CoinsSelect.mousepressed({}, kbtn.x + 1, kbtn.y + 1)   -- CONTINUE inert
+  check(c, "coins_select: CONTINUE inert while overlay open",
+    CoinsSelect.update({}, 0.05) == false and coll:isOpen() == true)
+  CoinsSelect.mousepressed({}, coll.closeX + coll.closeSize * 0.5,
+                               coll.closeY + coll.closeSize * 0.5)
+  check(c, "coins_select: X closes overlay", coll:isOpen() == false)
+  CoinsSelect.mousepressed({}, cbtn.x + 1, cbtn.y + 1)   -- re-open
+  check(c, "coins_select: Escape closes overlay",
+    CoinsSelect.keypressed({}, "escape") == true and coll:isOpen() == false)
+  CoinsSelect.mousepressed({}, kbtn.x + 1, kbtn.y + 1)   -- CONTINUE now works
+  local conf2 = false
+  for _ = 1, 12 do if CoinsSelect.update({}, 0.05) then conf2 = true end end
+  check(c, "coins_select: CONTINUE confirms after overlay closed", conf2)
+
+  -- CoinCollection widget in isolation.
+  local CoinCollection = require("ui.coin_collection")
+  local widget = CoinCollection({
+    { def = { name = "Test", color = { 1, 0, 0 } }, count = 7 },
+    { def = { name = "Zero", color = { 0, 1, 0 } }, count = 0 },
+  })
+  check(c, "coin_collection: starts closed", widget:isOpen() == false)
+  check(c, "coin_collection: click ignored while closed",
+    widget:mousepressed(10, 10) == false)
+  widget:open()
+  check(c, "coin_collection: open()", widget:isOpen() == true)
+  check(c, "coin_collection: X click closes",
+    widget:mousepressed(widget.closeX + widget.closeSize * 0.5,
+                        widget.closeY + widget.closeSize * 0.5) == true
+    and widget:isOpen() == false)
+  widget:open()
+  check(c, "coin_collection: Escape closes",
+    widget:keypressed("escape") == true and widget:isOpen() == false)
+  widget:open()
+  check(c, "coin_collection: non-Escape key not consumed",
+    widget:keypressed("a") == false and widget:isOpen() == true)
 
   print("")
   print(string.format("RESULT: %d passed, %d failed", c.pass, c.fail))

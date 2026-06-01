@@ -54,10 +54,24 @@ end
 -- ("LET'S GO!"). The board stays frozen until they confirm coins ("CONTINUE"),
 -- then Floor 1 begins. This is the only place coin selection appears — never
 -- between floors. (Placeholder screen; see coins_select.lua.)
-function M.enterCoinSelect(self)
+function M.enterCoinSelect(self, target)
+  self.coinSelectTarget = target or "floor"
   self.runState = "coins_selecting"
   CoinsSelect.open(self)
   lm.setVisible(true)
+end
+
+-- Runs when the coin select confirms (CONTINUE). Starts whatever the coin
+-- screen was gating: a normal floor, or the boss fight.
+function M.startAfterCoinSelect(self)
+  if self.coinSelectTarget == "boss" then
+    Boss.onFightStart(self)
+    M.setRunState(self, "boss_fight")
+  else
+    self.runState = "playing"
+    M.rebuildCardPanel(self)   -- apply the run's card effects as the floor starts
+    lm.setVisible(false)
+  end
 end
 
 -- Sets the run state and fires any one-time side-effects. Showing an overlay
@@ -103,8 +117,15 @@ function M.enterBossFight(self)
   self.hotStreak  = 0
   self.bonusReady = false
   MarbleEvent.onFloorStart()
-  Boss.onFightStart(self)
-  M.setRunState(self, "boss_fight")
+  -- Coin selection appears before the boss too. In tests we skip it and start
+  -- the fight immediately; in normal play CONTINUE runs startAfterCoinSelect,
+  -- which calls Boss.onFightStart + enters boss_fight.
+  if TEST_MODE then
+    Boss.onFightStart(self)
+    M.setRunState(self, "boss_fight")
+  else
+    M.enterCoinSelect(self, "boss")
+  end
 end
 
 function M.resetFloor(self)
@@ -117,13 +138,17 @@ function M.resetFloor(self)
   self.floorTargetMet = false
   M.loadFloorBoard(self)       -- load this floor's board BEFORE scattering coins
   self.coins          = Spawn.scatterBoard()
-  self.runState       = "playing"
   MarbleEvent.onFloorStart()
-  -- Floors 2/3 begin immediately: card + coin selection happen ONCE at run
-  -- start, never between floors. Re-apply the run's card effects to the freshly
-  -- loaded board (cards carry through the whole run without re-selection).
-  M.rebuildCardPanel(self)
-  lm.setVisible(false)
+  -- Coin selection appears before EVERY floor (card select stays a run-start
+  -- one-off). On CONTINUE the floor begins and the run's card effects re-apply
+  -- to the freshly loaded board. Tests skip the screen and start immediately.
+  if TEST_MODE then
+    self.runState = "playing"
+    M.rebuildCardPanel(self)
+    lm.setVisible(false)
+  else
+    M.enterCoinSelect(self, "floor")
+  end
 end
 
 -- Clears and repopulates the sidebar CardPanel from Cards.activeDefs, then

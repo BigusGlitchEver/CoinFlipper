@@ -108,6 +108,12 @@ function M.mousepressed(self, x, y, button)
 end
 
 function M.keypressed(self, k)
+  -- During coin select, let the screen handle keys first (Escape closes the
+  -- coin-collection overlay). Only a consumed key short-circuits.
+  if self.runState == "coins_selecting" and CoinsSelect.keypressed(self, k) then
+    return
+  end
+
   if not self.activeCoin and self.conflictCount > 1 then
     if k == "a" or k == "left" then
       self.conflictIdx = self.conflictIdx - 1

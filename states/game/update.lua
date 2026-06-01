@@ -26,18 +26,16 @@ function M.run(self, dt)
   -- the player confirms ("LET'S GO!"), open the COIN selection screen next.
   if self.runState == "selecting" then
     if CardsSelect.update(self, dt) then
-      Lifecycle.enterCoinSelect(self)
+      Lifecycle.enterCoinSelect(self, "floor")
     end
     return
   end
 
-  -- Run-start COIN selection (placeholder): when the player confirms
-  -- ("CONTINUE"), Floor 1 begins — apply the run's card effects as it starts.
+  -- COIN selection (before every floor + the boss): when the player confirms
+  -- ("CONTINUE"), start whatever it was gating (floor or boss fight).
   if self.runState == "coins_selecting" then
     if CoinsSelect.update(self, dt) then
-      self.runState = "playing"
-      Lifecycle.rebuildCardPanel(self)
-      lm.setVisible(false)
+      Lifecycle.startAfterCoinSelect(self)
     end
     return
   end

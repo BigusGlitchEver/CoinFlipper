@@ -1,17 +1,22 @@
 -- states/game/coins_select.lua
--- PLACEHOLDER pre-Floor-1 coin selection screen. Shown ONCE at run start, right
--- after the card select confirms ("LET'S GO!") and before Floor 1 begins. It is
--- NOT shown between floors. Mirrors the cards_select.lua submodule pattern:
--- required by states/game.lua, same init/open/update/draw/mousepressed/
--- mousemoved shape and the same slide-in animation.
+-- Pre-floor COIN selection screen. Shown before every floor and the boss (the
+-- card select only runs once at run start; coins are checked each time). Mirrors
+-- the cards_select submodule pattern: required by states/game.lua, same
+-- init/open/update/draw/mousepressed/mousemoved shape and slide-in animation.
+--
+-- The screen shows a "PICK YOUR COINS" subtitle, a chunky "CHECK COIN
+-- COLLECTION" button that opens the coin-pouch overlay (ui/coin_collection.lua),
+-- and the CONTINUE button that ends the phase and starts the floor. The overlay
+-- can be opened/closed freely (CHECK toggles it, the panel X or Escape closes
+-- it); CONTINUE is inert while the overlay is open.
 --
 -- update() returns true once the player confirms with CONTINUE (after the
--- slide-out completes), which tells the caller to start Floor 1.
---
--- TODO: replace with real coin selection screen
+-- slide-out completes), which tells the caller to start the floor / boss.
 
-local C = require("states.game.config")
-local F = require("states.game.fonts")
+local C              = require("states.game.config")
+local F              = require("states.game.fonts")
+local PlayerCoins    = require("data.player_coins")
+local CoinCollection = require("ui.coin_collection")
 
 local lg    = love.graphics
 local floor = math.floor
@@ -25,48 +30,93 @@ local IN_DUR  = 0.25
 local OUT_DUR = 0.20
 
 local function rgb(r, g, b) return { r/255, g/255, b/255 } end
-local BTN_GREEN  = rgb(0x5A, 0x9E, 0x3A)   -- same green as the other confirm buttons
-local BTN_BORDER = rgb(0xC8, 0xA9, 0x6E)
-local BTN_TEXT_C = { 1, 1, 1 }
-local LABEL_COL  = C.COLOR_CARD_LABEL
+local BTN_GREEN   = rgb(0x5A, 0x9E, 0x3A)   -- CONTINUE: same green as other confirms
+local BTN_BORDER  = rgb(0xC8, 0xA9, 0x6E)
+local BTN_TEXT_C  = { 1, 1, 1 }
+local CHECK_BG    = rgb(0xF5, 0xE6, 0xC8)   -- parchment-tan kid's label
+local CHECK_INK   = rgb(0x3A, 0x28, 0x12)   -- dark ink border + text
+local LABEL_COL   = C.COLOR_CARD_LABEL
+
+-- Placeholder owned-coin counts (one entry per player coin type). Chosen to
+-- exercise the UI states: >5 (count badge), exactly 5, and 0 (out of stock).
+-- TODO: replace with real player coin inventory when coin economy is wired up
+local SAMPLE_COUNTS = {
+  basic_coin = 8, split_coin = 3, heavy_coin = 1, bomb_coin = 0,
+  lucky_coin = 2, glass_coin = 5, sticky_coin = 4,
+}
 
 local CS = {}
 
-CS.phase    = "idle"     -- "idle" | "in" | "open" | "out"
-CS.animTime = 0
-CS.slideY   = SCREEN_H    -- vertical offset; SCREEN_H = fully off-screen below
-CS.fBtn     = nil
-CS.fLabel   = nil
-CS.btn      = nil         -- CONTINUE button rect {x,y,w,h}
+CS.phase      = "idle"     -- "idle" | "in" | "open" | "out"
+CS.animTime   = 0
+CS.slideY     = SCREEN_H    -- vertical offset; SCREEN_H = fully off-screen below
+CS.fBtn       = nil
+CS.fCheck     = nil
+CS.fLabel     = nil
+CS.btn        = nil         -- CONTINUE button rect {x,y,w,h}
+CS.checkBtn   = nil         -- CHECK COIN COLLECTION button rect
+CS.collection = nil         -- the CoinCollection overlay widget
 
--- ---------- init (pre-allocate fonts + rects, once) ----------
+local function inRect(x, y, r)
+  return x >= r.x and x <= r.x + r.w and y >= r.y and y <= r.y + r.h
+end
+
+-- Builds the placeholder inventory from the player-coin registry (the
+-- player-ownable coins) so the overlay lists every type with a count.
+local function buildInventory()
+  local inv = {}
+  for i = 1, #PlayerCoins.coins do
+    local def = PlayerCoins.coins[i]
+    inv[#inv + 1] = { def = def, count = SAMPLE_COUNTS[def.id] or 0 }
+  end
+  return inv
+end
+
+-- ---------- init (pre-allocate fonts + rects + widget, once) ----------
 function CS.init(gameState)
   F.ensure()
   if not CS.fBtn then
     CS.fBtn   = lg.newFont(15)
+    CS.fCheck = lg.newFont(16)
     CS.fLabel = lg.newFont(10)
   end
   if not CS.btn then CS.btn = { x = 0, y = 0, w = 0, h = 0 } end
-  -- CONTINUE button centered in the board area, lower-middle.
+  if not CS.checkBtn then CS.checkBtn = { x = 0, y = 0, w = 0, h = 0 } end
+
+  -- CHECK COIN COLLECTION button: centered, above CONTINUE with breathing room.
+  local cb = CS.checkBtn
+  cb.w = 260
+  cb.h = 50
+  cb.x = HUD_W + floor((SCREEN_W - HUD_W - cb.w) * 0.5)
+  cb.y = floor(SCREEN_H * 0.42)
+
+  -- CONTINUE button (unchanged position/size).
   local b = CS.btn
   b.w = 160
   b.h = 44
   b.x = HUD_W + floor((SCREEN_W - HUD_W - b.w) * 0.5)
   b.y = floor(SCREEN_H * 0.62)
+
+  if not CS.collection then
+    CS.collection = CoinCollection(buildInventory())
+  end
+
   CS.phase  = "idle"
   CS.slideY = SCREEN_H
 end
 
--- ---------- open (start the slide-in) ----------
+-- ---------- open (start the slide-in; overlay always starts closed) ----------
 function CS.open(gameState)
   CS.phase    = "in"
   CS.animTime = 0
   CS.slideY   = SCREEN_H
+  if CS.collection then CS.collection:close() end
 end
 
 -- ---------- update ----------
 -- Returns true exactly once: when the CONTINUE slide-out finishes.
 function CS.update(gameState, dt)
+  if CS.collection then CS.collection:update(dt) end
   local phase = CS.phase
   if phase == "in" then
     CS.animTime = CS.animTime + dt
@@ -81,7 +131,7 @@ function CS.update(gameState, dt)
     if t >= 1 then
       CS.slideY = SCREEN_H
       CS.phase  = "idle"
-      return true    -- confirmed; caller starts Floor 1
+      return true    -- confirmed; caller starts the floor / boss
     end
     return false
   end
@@ -93,14 +143,27 @@ function CS.draw(gameState)
   if CS.phase == "idle" then return end
   local dY = CS.slideY
 
-  -- Dim the frozen board behind the placeholder.
+  -- Dim the frozen board behind the screen.
   lg.setColor(0, 0, 0, 0.55)
   lg.rectangle("fill", 0, 0, SCREEN_W, SCREEN_H)
 
-  -- "PICK YOUR COINS" — small-caps HUD label at the top of the board area.
+  -- "PICK YOUR COINS" — small subtitle at the top of the board area.
   lg.setFont(CS.fLabel)
   lg.setColor(LABEL_COL[1], LABEL_COL[2], LABEL_COL[3])
   lg.print("PICK YOUR COINS", HUD_W + 16, 24 + dY)
+
+  -- CHECK COIN COLLECTION — chunky parchment label button.
+  local cb  = CS.checkBtn
+  local cby = cb.y + dY
+  lg.setColor(CHECK_BG[1], CHECK_BG[2], CHECK_BG[3])
+  lg.rectangle("fill", cb.x, cby, cb.w, cb.h, 9, 9)
+  lg.setColor(CHECK_INK[1], CHECK_INK[2], CHECK_INK[3])
+  lg.setLineWidth(3)
+  lg.rectangle("line", cb.x, cby, cb.w, cb.h, 9, 9)
+  lg.setFont(CS.fCheck)
+  local cl = "CHECK COIN COLLECTION"
+  lg.print(cl, cb.x + floor((cb.w - CS.fCheck:getWidth(cl)) * 0.5),
+           cby + floor((cb.h - CS.fCheck:getHeight()) * 0.5))
 
   -- CONTINUE button (same green as the other confirm buttons).
   local b  = CS.btn
@@ -112,32 +175,56 @@ function CS.draw(gameState)
   lg.rectangle("line", b.x, by, b.w, b.h, 7, 7)
   lg.setFont(CS.fBtn)
   local label = "CONTINUE"
-  local lw = CS.fBtn:getWidth(label)
-  local lh = CS.fBtn:getHeight()
   lg.setColor(BTN_TEXT_C[1], BTN_TEXT_C[2], BTN_TEXT_C[3])
-  lg.print(label, b.x + floor((b.w - lw) * 0.5), by + floor((b.h - lh) * 0.5))
+  lg.print(label, b.x + floor((b.w - CS.fBtn:getWidth(label)) * 0.5),
+           by + floor((b.h - CS.fBtn:getHeight()) * 0.5))
+
+  -- The coin-pouch overlay draws on top (it dims + owns the screen when open).
+  if CS.collection then CS.collection:draw() end
 
   lg.setColor(1, 1, 1, 1)
   lg.setFont(F.DEFAULT)
 end
 
 -- ---------- mousepressed ----------
--- Returns true if the event was consumed (board input must stay suppressed).
+-- Returns true if the event was consumed (board input stays suppressed).
 function CS.mousepressed(gameState, x, y)
-  if CS.phase ~= "open" then return false end
-  local b = CS.btn
-  if x >= b.x and x <= b.x + b.w and y >= b.y and y <= b.y + b.h then
+  if CS.phase ~= "open" then return true end
+
+  -- Overlay open: CHECK toggles it closed; otherwise the overlay owns the click
+  -- (its X closes; everything else is swallowed). CONTINUE is inert.
+  if CS.collection and CS.collection:isOpen() then
+    if inRect(x, y, CS.checkBtn) then CS.collection:close(); return true end
+    CS.collection:mousepressed(x, y)
+    return true
+  end
+
+  -- Overlay closed: CHECK opens it; CONTINUE confirms.
+  if inRect(x, y, CS.checkBtn) then
+    if CS.collection then CS.collection:open() end
+    return true
+  end
+  if inRect(x, y, CS.btn) then
     CS.phase    = "out"
     CS.animTime = 0
     return true
   end
-  return true   -- swallow all clicks while the placeholder is up
+  return true   -- swallow stray clicks while the screen is up
 end
 
 -- ---------- mousemoved ----------
 function CS.mousemoved(gameState, x, y)
-  -- Placeholder: no hover state yet.
-  -- TODO: replace with real coin selection screen
+  -- No hover state yet.
+end
+
+-- ---------- keypressed ----------
+-- Escape closes the overlay (without leaving the coin select screen). Returns
+-- true only when it consumed the key, so input.lua can fall through otherwise.
+function CS.keypressed(gameState, key)
+  if CS.collection and CS.collection:isOpen() then
+    return CS.collection:keypressed(key)
+  end
+  return false
 end
 
 return CS
