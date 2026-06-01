@@ -216,9 +216,7 @@ fireFlip = function(self, coin, contactX, contactY, depth)
   coin:launch(angle, power, arc, item, function(lx, ly)
     local zone, gain = resolveFlip(self, coin, lx, ly, depth)
     if zone == "red" or zone == "yellow" or zone == "blue" then
-      -- During the boss fight coins are never consumed (and the board never
-      -- restocks), so the opening scatter stays stable — nothing pops in.
-      coin.used = (self.runState ~= "boss_fight")
+      coin.used = true
     elseif zone == "white_miss" then
       coin.used = false
     end
@@ -246,10 +244,8 @@ fireFlip = function(self, coin, contactX, contactY, depth)
     --   • this is a chain hit within the spawn window (0 < depth <= cap)
     --   • the activated coin is an egg (only eggs split)
     --   • the coin itself wasn't already spawned (spawned coins don't multiply)
-    --   • we're NOT in the boss fight (no new coins may appear there)
     if depth > 0 and depth <= CHAIN_SPAWN_MAX_DEPTH
-       and coin.itemType == "egg" and not coin.isSpawned
-       and self.runState ~= "boss_fight" then
+       and coin.itemType == "egg" and not coin.isSpawned then
       local spawned = Spawn.spawnCoinsAt(self, lx, ly, depth, coin.tier or 0)
       -- Each spawned coin immediately flies out in the same direction and
       -- distance the egg just travelled — same angle, power, arc, and item.

@@ -300,9 +300,7 @@ function Game:update(dt)
 
   self:_refreshHover()
   for i = 1, #self.coins do self.coins[i]:update(dt) end
-  -- The special marble bursts a shower of coins onto the board, so it's a
-  -- normal-play-only feature — the boss fight keeps a fixed set of coins.
-  if rs == "playing" then MarbleEvent.update(self, dt) end
+  MarbleEvent.update(self, dt)
   if self.activeCoin and not self.activeCoin.flipping then
     self.activeCoin = nil
   end
@@ -324,8 +322,8 @@ function Game:update(dt)
   if self.cardPanel then self.cardPanel:update(dt) end
 
   -- ── Boss fight: unlimited flips, boss timer, race ─────────────────────
-  -- No restocking here: boss-fight coins are never consumed (see flip.lua),
-  -- so the opening scatter stays put — nothing pops in, nothing runs out.
+  -- The board is NOT restocked during the boss fight, so coins never
+  -- auto-appear mid-fight. Everything else plays exactly like a normal floor.
   if rs == "boss_fight" then
     Boss.update(self, dt)
     local outcome = Boss.check(self)
