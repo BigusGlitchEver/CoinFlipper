@@ -178,8 +178,8 @@ function CoinCollection:_drawGroup(entry, avail, groupIdx, gx, gy, clipY, clipH)
     lg.circle("fill", cx, rowY, ICON_R)
     lg.setColor(INK[1], INK[2], INK[3]); lg.setLineWidth(2)
     lg.circle("line", cx, rowY, ICON_R)
-    -- Record hit box for the LAST visible icon only (clicking adds one coin).
-    if i == shown and rowY >= clipY and rowY <= clipY + clipH then
+    -- Every visible circle is clickable — clicking any one adds a coin.
+    if rowY >= clipY and rowY <= clipY + clipH then
       self.hitBoxes[#self.hitBoxes + 1] = { cx = cx, cy = rowY, groupIdx = groupIdx }
     end
   end
