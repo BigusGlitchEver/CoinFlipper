@@ -18,8 +18,9 @@
 local C        = require("states.game.config")
 local L        = require("states.game.layout")
 local F        = require("states.game.fonts")
-local CardData = require("data.cards")
-local Cards    = require("states.game.cards")
+local CardData   = require("data.cards")
+local Cards      = require("states.game.cards")
+local Collection = require("components.player.collection")
 
 local lg    = love.graphics
 local floor = math.floor
@@ -81,9 +82,12 @@ local CS = {}
 
 CS.collection  = nil   -- array: { id, name, text, cardType, rank, suit }
 CS.cardIds     = nil   -- parallel: id strings
-CS.selected    = nil   -- parallel: booleans
+CS.selected    = nil   -- parallel: booleans (in the loadout this run)
+CS.owned       = nil   -- parallel: booleans (player owns ≥1)
+CS.counts      = nil   -- parallel: how many copies owned
 CS.selectedIds = nil   -- scratch for Cards.setActive
-CS.pickCount   = 0
+CS.maxPick     = 3     -- carry up to 3 cards into the run
+CS.pickCount   = 0     -- legacy (used only for the label)
 CS.count       = 0
 
 CS.phase      = "idle"
@@ -154,7 +158,7 @@ end
 -- ---------- Single portrait card draw ----------
 -- Draws a full CARD_W x CARD_H portrait card at (x, y).
 -- topOnly=true clips drawing to the top CARD_PEEK rows (used when peeking).
-local function drawPortraitCard(def, x, y, topOnly)
+local function drawPortraitCard(def, x, y, topOnly, descOverride)
   local w, h = CARD_W, CARD_H
   local isMon = (def.cardType == "monster")
   local bg     = isMon and MON_BG     or BIKE_BG
@@ -212,7 +216,7 @@ local function drawPortraitCard(def, x, y, topOnly)
     lg.printf(string.upper(def.name or ""), textX, boty, textW, "center")
     lg.setColor(TXT_DESC)
     lg.setFont(CS.fDesc)
-    lg.printf(def.text or "", textX, boty + 16, textW, "center")
+    lg.printf(descOverride or def.text or "", textX, boty + 16, textW, "center")
   end
 
   if topOnly then lg.setScissor() end
@@ -281,6 +285,8 @@ function CS.init(gameState)
     CS.collection  = {}
     CS.cardIds     = {}
     CS.selected    = {}
+    CS.owned       = {}
+    CS.counts      = {}
     CS.selectedIds = {}
     CS.slotRects   = {}
     CS.confirmRect = { x=0, y=0, w=0, h=0 }
@@ -290,24 +296,25 @@ function CS.init(gameState)
       CS.slotRects[s] = { x=0, y=0, w=CARD_W, h=CARD_H }
     end
 
-    -- TODO: replace with real owned-cards list when shop is implemented.
-    -- Until the shop exists the player owns EVERY card in data/cards.lua.
-    local SUITS = { "heart", "diamond", "club", "spade" }
-    local RANKS = { "A","2","3","4","5","6","7","8","9","10","J","Q","K" }
-    local list  = CardData.cards
+    -- The static card LIST is every card in the registry (rank/suit/type come
+    -- straight from each card def). Ownership + loadout are dynamic and are
+    -- refreshed from the persistent player collection in openForFloor().
+    local list = CardData.cards
     for i, def in ipairs(list) do
       CS.cardIds[i]  = def.id
       CS.selected[i] = false
+      CS.owned[i]    = false
+      CS.counts[i]   = 0
       CS.collection[i] = {
         id       = def.id,
         name     = def.name,
         text     = def.text,
-        cardType = (def.category == "curse") and "monster" or "bicycle",
-        rank     = RANKS[((i - 1) % #RANKS) + 1],
-        suit     = SUITS[((i - 1) % #SUITS) + 1],
+        cardType = def.cardType or "bicycle",
+        rank     = def.rank,
+        suit     = def.suit,
       }
     end
-    CS.pickCount = min(3, #CS.collection)
+    CS.pickCount = min(CS.maxPick, #CS.collection)
   end
 
   recomputeLayout()
@@ -321,8 +328,14 @@ end
 function CS.openForFloor(n)
   recomputeLayout()
 
-  if (n or 1) <= 1 then
-    for i = 1, #CS.collection do CS.selected[i] = false end
+  -- Refresh ownership + copy counts from the persistent collection (shop
+  -- purchases since the last run may have changed them) and pre-select the
+  -- saved loadout so the player sees their current active cards highlighted.
+  for i = 1, #CS.collection do
+    local id = CS.cardIds[i]
+    CS.counts[i]   = Collection.cardCount(id)
+    CS.owned[i]    = CS.counts[i] > 0
+    CS.selected[i] = Collection.isInLoadout(id)
   end
   local count = 0
   for i = 1, #CS.selected do
@@ -381,6 +394,7 @@ local function confirm()
       ids[k] = CS.cardIds[i]
     end
   end
+  Collection.setLoadout(ids)   -- persist the chosen loadout for the run
   Cards.setActive(ids)
   CS.phase    = "out"
   CS.animTime = 0
@@ -400,9 +414,11 @@ function CS.draw(gameState)
 
     local def  = CS.collection[cardIdx]
     local sr   = CS.slotRects[s]
+    local owned = CS.owned[cardIdx]
 
     -- Vertical position: lifted if selected OR hovered; resting otherwise.
-    local isSelected = CS.selected[cardIdx]
+    -- Unowned cards still lift on hover so the player can read what they are.
+    local isSelected = CS.selected[cardIdx] and owned
     local isHovered  = (CS.hoveredSlot == s) and not isSelected
     local cardY
     if isSelected or isHovered then
@@ -414,17 +430,33 @@ function CS.draw(gameState)
     -- Only peek the top when at rest (and not lifted).
     local peeking = (not isSelected and not isHovered)
 
-    -- Dim unselected cards slightly (draw a semi-transparent scrim after).
-    drawPortraitCard(def, sr.x, cardY, peeking)
+    -- Unowned cards swap their effect text for a "not in collection" note.
+    local descOverride = (not owned) and "- not in collection -" or nil
+    drawPortraitCard(def, sr.x, cardY, peeking, descOverride)
 
-    if not isSelected and not isHovered then
+    if not owned then
+      -- Heavier scrim to read as locked / dimmed (~0.4 effective opacity).
+      local scrimH = peeking and CARD_PEEK or CARD_H
+      lg.setColor(0, 0, 0, 0.55)
+      lg.setScissor(sr.x, cardY, CARD_W, scrimH)
+      lg.rectangle("fill", sr.x, cardY, CARD_W, scrimH, 6, 6)
+      lg.setScissor()
+    elseif not isSelected and not isHovered then
       lg.setColor(0, 0, 0, 0.22)
       lg.setScissor(sr.x, cardY, CARD_W, CARD_PEEK)
       lg.rectangle("fill", sr.x, cardY, CARD_W, CARD_PEEK, 6, 6)
       lg.setScissor()
     end
 
-    -- Selection border.
+    -- Count badge for owned duplicates (e.g. "x2"), top-right corner.
+    if owned and CS.counts[cardIdx] > 1 then
+      local badge = "x" .. CS.counts[cardIdx]
+      lg.setFont(CS.fName)
+      lg.setColor(TXT_NAME)
+      lg.print(badge, sr.x + CARD_W - CS.fName:getWidth(badge) - 4, cardY + 3)
+    end
+
+    -- Selection border (owned + in the loadout).
     if isSelected then
       lg.setColor(SEL_BORDER)
       lg.setLineWidth(3)
@@ -465,13 +497,14 @@ function CS.draw(gameState)
   -- "PICK N CARDS" label above the cards.
   lg.setFont(CS.fLabel)
   lg.setColor(LABEL_COL)
-  local labelStr = "PICK " .. CS.pickCount .. " CARDS"
+  local labelStr = "PICK UP TO " .. CS.maxPick .. " (" .. CS.count .. "/" .. CS.maxPick .. ")"
   lg.print(labelStr, BOARD_X + 4, CARD_LIFTED_Y - 14 + dY)
 
-  -- LET'S GO! confirm button (does not move with slide).
+  -- LET'S GO! confirm button (does not move with slide). Always clickable —
+  -- the player may start with 0 to maxPick cards selected.
   local b     = CS.confirmRect
   local by    = b.y + dY
-  local ready = CS.count == CS.pickCount
+  local ready = true
   local bc    = ready and BTN_GREEN or BTN_GREY
   lg.setColor(bc)
   lg.rectangle("fill", b.x, by, b.w, b.h, 7, 7)
@@ -523,7 +556,7 @@ function CS.mousepressed(gameState, x, y)
   local b  = CS.confirmRect
   local by = b.y + dY
   if x >= b.x and x <= b.x + b.w and y >= by and y <= by + b.h then
-    if CS.count == CS.pickCount then confirm() end
+    confirm()   -- always allowed: 0..maxPick cards is fine
     return true
   end
 
@@ -558,10 +591,11 @@ function CS.mousepressed(gameState, x, y)
       -- Use full-card hit box (covers peek zone + lifted zone).
       if x >= sr.x and x <= sr.x + CARD_W
          and y >= CARD_LIFTED_Y + dY and y <= SCREEN_H then
+        -- Only owned cards toggle; unowned are inert. A 4th pick is a no-op.
         if CS.selected[cardIdx] then
           CS.selected[cardIdx] = false
           CS.count = CS.count - 1
-        elseif CS.count < CS.pickCount then
+        elseif CS.owned[cardIdx] and CS.count < CS.maxPick then
           CS.selected[cardIdx] = true
           CS.count = CS.count + 1
         end

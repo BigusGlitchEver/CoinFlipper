@@ -121,6 +121,23 @@ function CoinCollection:close()  self.opened = false end
 function CoinCollection:isOpen() return self.opened end
 function CoinCollection:update(dt) end
 
+-- Total height of all coin-type rows in content space.
+function CoinCollection:_totalContentH()
+  local rows = math.ceil(#self.inventory / 2)
+  return rows * GROUP_H
+end
+
+-- Mouse-wheel scroll (y > 0 = scroll up).
+local SCROLL_SPEED = 30
+function CoinCollection:wheelmoved(x, y)
+  if not self.opened then return false end
+  local pad      = 22
+  local contentH = self.h - TITLE_H - TRAY_H - 4
+  local maxS     = math.max(0, self:_totalContentH() - contentH)
+  self.scroll    = math.max(0, math.min(maxS, self.scroll - y * SCROLL_SPEED))
+  return true
+end
+
 -- ---------- Selection helpers ----------
 
 function CoinCollection:_addToTray(groupIdx)
@@ -287,6 +304,22 @@ function CoinCollection:draw()
     self:_drawGroup(entry, self.available[i], i, gx, gy, contentY, contentH)
   end
   lg.setScissor()
+
+  -- Scrollbar (only when content overflows).
+  local contentH = self.h - TITLE_H - TRAY_H - 4
+  local totalH   = self:_totalContentH()
+  if totalH > contentH then
+    local trackX = self.x + self.w - 10
+    local trackY = self.y + TITLE_H
+    local trackH = contentH
+    local maxS   = totalH - contentH
+    local thumbH = math.max(20, trackH * (contentH / totalH))
+    local thumbY = trackY + (self.scroll / maxS) * (trackH - thumbH)
+    lg.setColor(INK[1], INK[2], INK[3], 0.15)
+    lg.rectangle("fill", trackX, trackY, 5, trackH, 2, 2)
+    lg.setColor(INK[1], INK[2], INK[3], 0.50)
+    lg.rectangle("fill", trackX, thumbY, 5, thumbH, 2, 2)
+  end
 
   self:_drawTray()
   lg.setColor(1, 1, 1, 1)

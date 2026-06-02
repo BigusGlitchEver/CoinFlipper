@@ -75,6 +75,7 @@ end
 function Game:mousepressed(x, y, button) Input.mousepressed(self, x, y, button) end
 function Game:keypressed(k)               Input.keypressed(self, k) end
 function Game:mousemoved(x, y)            Input.mousemoved(self, x, y) end
+function Game:wheelmoved(x, y)            Input.wheelmoved(self, x, y) end
 
 -- Hover helpers exposed as methods (the smoke tests drive these directly).
 function Game:_updateArmed()  Hover.updateArmed(self) end

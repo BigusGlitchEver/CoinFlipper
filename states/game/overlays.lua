@@ -25,7 +25,11 @@ local NUM_FLOORS = C.NUM_FLOORS
 
 -- ---------- Overlay geometry (fixed 800 × 600 window) ----------
 local OVL_X, OVL_Y, OVL_W, OVL_H = 180, 95,  440, 230
-local PRI_X, PRI_Y, PRI_W, PRI_H = 315, 263, 170, 42   -- single action btn (between)
+local PRI_X, PRI_Y, PRI_W, PRI_H = 315, 263, 170, 42   -- single action btn (legacy)
+-- "between" overlay now offers two side-by-side buttons: visit the shop or
+-- advance. Both sit inside the main info box (x 180..620).
+local BSHOP_X, BSHOP_Y, BSHOP_W, BSHOP_H = 200, 262, 195, 42
+local BNEXT_X, BNEXT_Y, BNEXT_W, BNEXT_H = 405, 262, 195, 42
 local SEC_X, SEC_Y, SEC_W, SEC_H = 180, 340, 440, 120  -- two-button box (win/lose/prompt)
 local YEA_X, YEA_Y, YEA_W, YEA_H = 219, 408, 175, 38   -- left button
 local NAH_X, NAH_Y, NAH_W, NAH_H = 406, 408, 175, 38   -- right button
@@ -50,6 +54,7 @@ local OVL_TEXT       = { 0.90, 0.88, 0.84 }
 local OVL_DIM        = { 0.60, 0.58, 0.54 }
 local BTN_PRI_BG     = { 0.22, 0.58, 0.22 }
 local BTN_PRI_HL     = { 0.30, 0.75, 0.30 }
+local BTN_SHOP_BG    = { 0.20, 0.40, 0.62 }   -- bluish "visit shop"
 local BTN_NEG_BG     = { 0.50, 0.18, 0.14 }
 local BTN_TEXT       = { 1.00, 1.00, 1.00 }
 
@@ -170,7 +175,8 @@ function O.draw(self)
   lg.printf(bodyLine2, OVL_X + 20, OVL_Y + 118, OVL_W - 40, "center")
 
   if rs == "between" then
-    drawBtn(PRI_X, PRI_Y, PRI_W, PRI_H, BTN_PRI_BG, "NEXT FLOOR", F.MEDIUM, mx, my)
+    drawBtn(BSHOP_X, BSHOP_Y, BSHOP_W, BSHOP_H, BTN_SHOP_BG, "VISIT SHOP", F.MEDIUM, mx, my)
+    drawBtn(BNEXT_X, BNEXT_Y, BNEXT_W, BNEXT_H, BTN_PRI_BG, "NEXT FLOOR", F.MEDIUM, mx, my)
   elseif rs == "boss_prompt" then
     drawTwoButtonBox("Risk it all?", "CHALLENGE", "TAKE WINNINGS",
       BTN_PRI_BG, BTN_NEG_BG, mx, my)
@@ -190,7 +196,8 @@ end
 function O.hitTest(self, x, y)
   local rs = self.runState
   if rs == "between" then
-    if inRect(x, y, PRI_X, PRI_Y, PRI_W, PRI_H) then return "next_floor" end
+    if inRect(x, y, BSHOP_X, BSHOP_Y, BSHOP_W, BSHOP_H) then return "visit_shop" end
+    if inRect(x, y, BNEXT_X, BNEXT_Y, BNEXT_W, BNEXT_H) then return "next_floor" end
   elseif rs == "boss_prompt" then
     if inRect(x, y, YEA_X, YEA_Y, YEA_W, YEA_H) then return "challenge_boss" end
     if inRect(x, y, NAH_X, NAH_Y, NAH_W, NAH_H) then return "decline_boss" end

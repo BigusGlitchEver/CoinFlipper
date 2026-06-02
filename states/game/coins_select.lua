@@ -230,6 +230,13 @@ function CS.keypressed(gameState, key)
   return false
 end
 
+-- ---------- wheelmoved ----------
+function CS.wheelmoved(gameState, x, y)
+  if CS.collection and CS.collection:isOpen() then
+    CS.collection:wheelmoved(x, y)
+  end
+end
+
 -- Returns the tray snapshot captured when the player last hit CONTINUE.
 -- Called by lifecycle.startAfterCoinSelect to pass the selection to spawn.
 function CS.getSelectedCoins()

@@ -207,6 +207,7 @@ function M.spawnPlayerCoins(self)
         local c          = Coin(x, y, cr)
         c.itemType       = def.id or "coin"
         c.isPlayerCoin   = true
+        c.playerColor    = def.color        -- use the coin's own color, not tier
         c.breakPoint     = def.breakPoint   -- nil = Basic (never breaks)
         c.scoringFlips   = 0               -- wear counter, incremented on score
         self.coins[#self.coins + 1] = c

@@ -44,6 +44,7 @@ function StateMachine.draw()                callIf(current, "draw")             
 function StateMachine.keypressed(k)         callIf(current, "keypressed",   k)         end
 function StateMachine.mousepressed(x, y, b) callIf(current, "mousepressed", x, y, b)   end
 function StateMachine.mousemoved(x, y)      callIf(current, "mousemoved",   x, y)       end
+function StateMachine.wheelmoved(x, y)      callIf(current, "wheelmoved",   x, y)       end
 
 -- Test-only helper.
 function StateMachine._reset()

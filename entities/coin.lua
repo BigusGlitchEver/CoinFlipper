@@ -349,7 +349,7 @@ function Coin:draw()
 
   -- Full opacity while airborne; faded only when resting and scored.
   local alpha = (self.used and not self.flipping) and 0.30 or 1.0
-  local fill  = self.golden and COLOR_COIN_GOLDEN or Tiers[(self.tier or 0) + 1].color
+  local fill  = self.golden and COLOR_COIN_GOLDEN or self.playerColor or Tiers[(self.tier or 0) + 1].color
 
   ensureSprites()
   local sprite = SPRITES and SPRITES[self.itemType]
