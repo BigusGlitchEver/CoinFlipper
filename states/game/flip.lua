@@ -310,19 +310,13 @@ fireFlip = function(self, coin, contactX, contactY, depth)
   coin:launch(angle, power, arc, item, function(lx, ly)
     local zone, gain = resolveFlip(self, coin, lx, ly, depth)
     if zone == "red" or zone == "yellow" or zone == "blue" then
-      if coin.isPlayerCoin then
-        -- Player coins: advance the tracker; only retire when they actually break.
-        -- Until then they stay live (used=false) so they can be flipped again.
-        if coin:onScore() then
-          coin.used = true   -- broken coins are retired so replenish ignores them
-          -- Cookie Coin crumble: spawn N Basic Coins at the landing point.
-          if coin.onBreakSpawnBasics then
-            spawnBasics(self, lx, ly, coin.onBreakSpawnBasics)
-          end
-        end
-      else
-        coin.used = true   -- food coins retire permanently on any scoring flip
+      -- Scored: the coin goes INACTIVE in the point zone (it can't be re-flipped
+      -- from there). Player coins still run their wear tracker first, so a
+      -- breaking flip (e.g. Glass) shatters / crumbles on the way out.
+      if coin.isPlayerCoin and coin:onScore() and coin.onBreakSpawnBasics then
+        spawnBasics(self, lx, ly, coin.onBreakSpawnBasics)
       end
+      coin.used = true
     elseif zone == "white_miss" then
       coin.used = false
     end

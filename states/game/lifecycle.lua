@@ -330,16 +330,15 @@ function M.enter(self, houseName)
   -- from Cards.activeDefs once the player confirms their picks each floor.
   self.cardPanel = CardPanel(0, 0, L.panelW - 20)
 
-  -- Cards are collected during the run via the event-card offer, not pre-selected.
-  -- Pre-allocate the tables CardsSelect needs (sidebar panel etc.) but skip the
-  -- selection screen entirely — coin select opens immediately instead.
+  -- Run start: the player picks their card loadout first (up to 3 owned cards),
+  -- then coin select, then Floor 1. The chosen cards populate the ACTIVE CARDS
+  -- sidebar and their effects apply when the floor begins.
   CardsSelect.init(self)
   CoinsSelect.init(self)
   if TEST_MODE then
     lm.setVisible(false)
   else
-    -- Skip card select; go straight to coin select, then the Floor 1 card offer.
-    M.enterCoinSelect(self, "floor")
+    M.enterSelecting(self)
   end
 end
 
