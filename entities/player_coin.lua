@@ -1,56 +1,58 @@
 -- entities/player_coin.lua
--- A PLAYER-OWNED coin on the flip board. Separate from entities/coin.lua (the
--- board objects): this one carries a coin definition (data/player_coins/<id>)
--- and a degradation tracker, and it can enter a permanent BROKEN state.
+-- A player-owned coin on the flip board. Extends entities/coin.lua so it
+-- inherits all flight physics (launch, arc animation, wall bounce, trail).
+-- Adds a degradation tracker that drives two extra visual states:
+--   CRACKED  : one scoring flip from breaking — zigzag line across the face
+--   BROKEN   : tracker triggered — coin splits into two tilted grey halves
 --
--- A broken coin is purely visual debris: it stays exactly where it landed and
--- is invisible to every mechanic (the tool skips it, chains skip it, replenish
--- ignores it). The flip path is responsible for resolving the score FIRST,
--- then calling onScore(); if that returns true the coin flips to broken.
+-- A broken coin is visual debris only: the tool, chain reactions, and replenish
+-- all skip it (they check coin.broken). The flip path calls :onScore() AFTER
+-- resolving the score so the breaking flip still earns its marbles.
 --
--- Public API:
---   PlayerCoin(def, x, y, radius)   constructor
---   :onScore()  -> bool             advance wear; true on the breaking flip
---   :draw()                          normal disc, or two cracked grey halves
+-- Public API (beyond Coin's):
+--   PlayerCoin(def, x, y, radius)
+--   :onScore()   -> bool    advance wear; returns true on the breaking flip
+--   :isCracked() -> bool    one flip from breaking (drives the crack overlay)
 
-local Object = require("lib.classic")
+local Coin = require("entities.coin")
 
 local lg  = love.graphics
 local pi  = math.pi
 local rad = math.rad
 
-local PlayerCoin = Object:extend()
+local PlayerCoin = Coin:extend()
 
 -- Broken-state palette (desaturated debris).
 local BROKEN_FILL = { 0.55, 0.55, 0.55 }
 local BROKEN_EDGE = { 0.30, 0.30, 0.30 }
 local CRACK_COL   = { 0.18, 0.18, 0.18 }
-local TILT        = rad(15)   -- each half rotates this much (opposing)
+local TILT        = rad(15)
 
--- One-flip-from-breaking crack: a dark-ink zigzag across ~half the coin face.
--- Points are coin-local (relative to centre, scaled by radius), so the crack
--- scales with any coin size. Drawn over the live coin (NOT the broken state).
+-- Pre-breaking crack overlay: zigzag points in coin-local normalised space.
 local NEAR_CRACK_COL = { 0x2A/255, 0x1A/255, 0x0A/255, 0.75 }
 local NEAR_CRACK_PTS = {
   { -0.15, -0.55 }, { 0.10, -0.15 }, { -0.10, 0.20 }, { 0.15, 0.55 },
 }
 
 function PlayerCoin:new(def, x, y, radius)
-  self.def      = def
-  self.x        = x or 0
-  self.y        = y or 0
-  self.radius   = radius or 24
-  self.tracker  = (def and def.newTracker) and def.newTracker() or nil
-  self.broken   = false
-  -- Mirror the board-coin flags so existing systems treat this uniformly.
-  self.used     = false
-  self.flipping = false
+  -- Initialise all Coin fields (position, flipping, tier, arc state, etc.).
+  PlayerCoin.super.new(self, x, y, radius)
+
+  self.def          = def
+  self.isPlayerCoin = true
+  self.tracker      = (def and def.newTracker) and def.newTracker() or nil
+  self.broken       = false
+  self.scoringFlips = 0
+  self.breakPoint   = def and def.breakPoint   -- exposed for smoke-test checks
+  self.playerColor  = def and def.color        -- overrides tier fill in Coin:draw
+  -- Set itemType to the coin's id so spawn/replenish checks work correctly.
+  self.itemType     = (def and def.id) or "coin"
 end
 
--- Call once per scoring flip (AFTER the score has been applied). Advances the
--- degradation tracker; if the coin breaks it flips to the broken state and
--- returns true. Coins with no tracker (or no break point) never break.
+-- Advances the degradation tracker. Returns true on the flip that breaks the
+-- coin (the score is already banked; the caller sets coin.broken).
 function PlayerCoin:onScore()
+  self.scoringFlips = self.scoringFlips + 1
   if not self.tracker then return false end
   if self.tracker:onScore() then
     self.broken = true
@@ -59,36 +61,37 @@ function PlayerCoin:onScore()
   return false
 end
 
--- Draws the two cracked grey halves centered on the coin's landing position.
+-- True when exactly one scoring flip remains before this coin breaks.
+-- Glass coin starts cracked (breakPoint 1, 0 calls → 1−0 = 1).
+function PlayerCoin:isCracked()
+  if self.broken then return false end
+  local t = self.tracker
+  return t ~= nil and t.breakPoint ~= nil and (t.breakPoint - t.calls) == 1
+end
+
+-- Two tilted grey halves with a jagged crack between them.
 function PlayerCoin:_drawBroken()
   local x, y, r = self.x, self.y, self.radius
-  local gap = r * 0.12   -- small separation so the split reads
-
-  -- Left half: shifted left, rotated the opposite way to the right half.
+  local gap = r * 0.12
   lg.push()
   lg.translate(x - gap, y)
   lg.rotate(-TILT)
   lg.setColor(BROKEN_FILL)
   lg.arc("fill", 0, 0, r, pi * 0.5, pi * 1.5)
-  lg.setColor(BROKEN_EDGE)
-  lg.setLineWidth(2)
+  lg.setColor(BROKEN_EDGE); lg.setLineWidth(2)
   lg.arc("line", "closed", 0, 0, r, pi * 0.5, pi * 1.5)
   lg.pop()
 
-  -- Right half: shifted right, opposing tilt.
   lg.push()
   lg.translate(x + gap, y)
   lg.rotate(TILT)
   lg.setColor(BROKEN_FILL)
   lg.arc("fill", 0, 0, r, -pi * 0.5, pi * 0.5)
-  lg.setColor(BROKEN_EDGE)
-  lg.setLineWidth(2)
+  lg.setColor(BROKEN_EDGE); lg.setLineWidth(2)
   lg.arc("line", "closed", 0, 0, r, -pi * 0.5, pi * 0.5)
   lg.pop()
 
-  -- Jagged crack down the middle (top to bottom, zig-zagging side to side).
-  lg.setColor(CRACK_COL)
-  lg.setLineWidth(2)
+  lg.setColor(CRACK_COL); lg.setLineWidth(2)
   local steps = 5
   local px, py = x, y - r
   for i = 1, steps do
@@ -98,47 +101,38 @@ function PlayerCoin:_drawBroken()
     lg.line(px, py, nx, ny)
     px, py = nx, ny
   end
-
   lg.setColor(1, 1, 1, 1)
 end
 
--- True when the coin is exactly one scoring flip from breaking (and not yet
--- broken): (breakPoint - scoringFlips) == 1. Driven entirely by the degradation
--- tracker already on the coin — breakPoint and the scoring-flip count (calls)
--- both live there. Coins with no break point (e.g. Basic) never crack.
-function PlayerCoin:isCracked()
-  if self.broken then return false end
-  local t = self.tracker
-  return t ~= nil and t.breakPoint ~= nil and (t.breakPoint - t.calls) == 1
-end
-
 function PlayerCoin:draw()
+  -- Broken: debris only — skip all flight rendering.
   if self.broken then
     self:_drawBroken()
     return
   end
-  local c = (self.def and self.def.color) or { 0.80, 0.80, 0.80 }
-  lg.setColor(c[1], c[2], c[3])
-  lg.circle("fill", self.x, self.y, self.radius)
-  lg.setColor(0.20, 0.20, 0.20)
-  lg.setLineWidth(2)
-  lg.circle("line", self.x, self.y, self.radius)
 
-  -- One flip from breaking: draw the half-face crack over the coin (before any
-  -- overlay effects). Hardcoded zigzag points, scaled to the coin radius.
+  -- Delegate to Coin:draw() for the full flight pipeline:
+  -- shadow, tumble squash, motion trail, disc (using self.playerColor),
+  -- and the leading-edge indicator. The icon section in Coin:draw() is
+  -- guarded by `not self.isPlayerCoin` so it's already skipped.
+  PlayerCoin.super.draw(self)
+
+  -- Crack overlay: zigzag across the coin face one flip before breaking.
+  -- Drawn at (self.x, self.y - self.z) so it tracks the coin during flight.
   if self:isCracked() then
-    local x, y, r = self.x, self.y, self.radius
-    lg.setColor(NEAR_CRACK_COL)
+    local x  = self.x
+    local y  = self.y - (self.z or 0)
+    local r  = self.radius
+    lg.setColor(NEAR_CRACK_COL[1], NEAR_CRACK_COL[2],
+                NEAR_CRACK_COL[3], NEAR_CRACK_COL[4])
     lg.setLineWidth(2)
     local p = NEAR_CRACK_PTS
-    lg.line(
-      x + p[1][1] * r, y + p[1][2] * r,
-      x + p[2][1] * r, y + p[2][2] * r,
-      x + p[3][1] * r, y + p[3][2] * r,
-      x + p[4][1] * r, y + p[4][2] * r)
+    lg.line(x + p[1][1]*r, y + p[1][2]*r,
+            x + p[2][1]*r, y + p[2][2]*r,
+            x + p[3][1]*r, y + p[3][2]*r,
+            x + p[4][1]*r, y + p[4][2]*r)
+    lg.setColor(1, 1, 1, 1)
   end
-
-  lg.setColor(1, 1, 1, 1)
 end
 
 return PlayerCoin

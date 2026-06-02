@@ -148,7 +148,8 @@ local function resolveFlip(self, coin, landingX, landingY, depth)
   -- Off-board: full miss, chain resets.
   if landingX < bx or landingX > bx + bw or
      landingY < by or landingY > by + bh then
-    if coin.tier < 3 then coin.tier = coin.tier + 1 end
+    -- Tier degradation is for food coins. Player coins use their tracker instead.
+    if not coin.isPlayerCoin and coin.tier < 3 then coin.tier = coin.tier + 1 end
     self.multiplier = 1
     -- Safety Net: refund the flip on the first miss.
     if (self.safetyNetCharges or 0) > 0 then
@@ -195,7 +196,7 @@ local function resolveFlip(self, coin, landingX, landingY, depth)
   end
 
   -- White outer strip / dead zone: on-board but no score. Coin stays live.
-  if coin.tier < 3 then coin.tier = coin.tier + 1 end
+  if not coin.isPlayerCoin and coin.tier < 3 then coin.tier = coin.tier + 1 end
   -- Safety Net: refund the flip on the first miss.
   if (self.safetyNetCharges or 0) > 0 then
     self.safetyNetCharges = self.safetyNetCharges - 1
@@ -238,7 +239,15 @@ fireFlip = function(self, coin, contactX, contactY, depth)
   coin:launch(angle, power, arc, item, function(lx, ly)
     local zone, gain = resolveFlip(self, coin, lx, ly, depth)
     if zone == "red" or zone == "yellow" or zone == "blue" then
-      coin.used = true
+      if coin.isPlayerCoin then
+        -- Player coins: advance the tracker; only retire when they actually break.
+        -- Until then they stay live (used=false) so they can be flipped again.
+        if coin:onScore() then
+          coin.used = true   -- broken coins are retired so replenish ignores them
+        end
+      else
+        coin.used = true   -- food coins retire permanently on any scoring flip
+      end
     elseif zone == "white_miss" then
       coin.used = false
     end

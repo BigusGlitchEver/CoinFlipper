@@ -2,10 +2,11 @@
 -- Coin scatter + replenish. Places food-coin tokens in the start strip and
 -- tops the board up each frame when the live count drops too low.
 
-local C     = require("states.game.config")
-local L     = require("states.game.layout")
-local Coin  = require("entities.coin")
-local Items = require("data.board_coins")
+local C          = require("states.game.config")
+local L          = require("states.game.layout")
+local Coin       = require("entities.coin")
+local PlayerCoin = require("entities.player_coin")
+local Items      = require("data.board_coins")
 
 local floor   = math.floor
 local max     = math.max
@@ -204,12 +205,9 @@ function M.spawnPlayerCoins(self)
         end
       end
       if ok then
-        local c          = Coin(x, y, cr)
-        c.itemType       = def.id or "coin"
-        c.isPlayerCoin   = true
-        c.playerColor    = def.color        -- use the coin's own color, not tier
-        c.breakPoint     = def.breakPoint   -- nil = Basic (never breaks)
-        c.scoringFlips   = 0               -- wear counter, incremented on score
+        -- PlayerCoin extends Coin: inherits all flight physics and adds the
+        -- degradation tracker, crack visual, and broken-halves rendering.
+        local c = PlayerCoin(def, x, y, cr)
         self.coins[#self.coins + 1] = c
         break
       end

@@ -105,7 +105,7 @@ end
 -- Tap-hit detection. True if (px, py) is inside the coin's radius AND the
 -- coin is not mid-flip AND has not already been used.
 function Coin:contains(px, py)
-  if self.flipping or self.used then return false end
+  if self.flipping or self.used or self.broken then return false end
   local dx = px - self.x
   local dy = py - self.y
   return (dx * dx + dy * dy) <= (self.radius * self.radius)
@@ -422,8 +422,9 @@ function Coin:draw()
     lg.ellipse("line", self.x, self.y - self.z, self.radius * sx, self.radius)
   end
 
-  -- Coin icon: shown only when not retired (used=false) AND no sprite art.
-  if not self.used and not sprite then
+  -- Coin icon: shown for food coins only. Player coins skip this block —
+  -- their visual identity is the disc colour + crack overlay in PlayerCoin:draw.
+  if not self.used and not sprite and not self.isPlayerCoin then
     local cx = self.x
     local cy = self.y - self.z
     if self.itemType == 'easy_coin' then
