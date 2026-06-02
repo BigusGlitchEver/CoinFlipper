@@ -33,8 +33,12 @@ local houses = {
 local HOUSE_RADIUS = 70
 local CUL_DE_SAC_CX, CUL_DE_SAC_CY, CUL_DE_SAC_R = 400, 310, 180
 
--- Placeholder global candy total (not wired to the bank yet).
-local candy = 0
+-- Global candy total = the banked run winnings. Services.bank only grows when
+-- the player beats a boss or takes the winnings and leaves at the boss prompt
+-- (see lifecycle.setRunState "boss_win" and input.lua "decline_boss").
+local function candyTotal()
+  return floor(Services.bank and Services.bank:balance() or 0)
+end
 
 -- Empire panel geometry.
 local PANEL_W   = 180
@@ -141,7 +145,7 @@ local function drawCandyDisplay()
   drawCandyBag(bagCx, 26, 11)
   lg.setFont(F_CANDY)
   lg.setColor(0.12, 0.10, 0.06)
-  local n = tostring(candy)
+  local n = tostring(candyTotal())
   lg.print(n, bagCx + 20, 12)
   lg.setFont(F_CANDY_LBL)
   lg.setColor(0.30, 0.26, 0.18)

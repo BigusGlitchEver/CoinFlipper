@@ -16,6 +16,8 @@
 local C              = require("states.game.config")
 local F              = require("states.game.fonts")
 local PlayerCoins    = require("data.player_coins")
+local HouseCoins     = require("data.house_coins")
+local Inventory      = require("components.coins.inventory")
 local CoinCollection = require("ui.coin_collection")
 
 local lg    = love.graphics
@@ -37,14 +39,6 @@ local CHECK_BG    = rgb(0xF5, 0xE6, 0xC8)   -- parchment-tan kid's label
 local CHECK_INK   = rgb(0x3A, 0x28, 0x12)   -- dark ink border + text
 local LABEL_COL   = C.COLOR_CARD_LABEL
 
--- Placeholder owned-coin counts (one entry per player coin type). Chosen to
--- exercise the UI states: >5 (count badge), exactly 5, and 0 (out of stock).
--- TODO: replace with real player coin inventory when coin economy is wired up
-local SAMPLE_COUNTS = {
-  basic_coin = 8, split_coin = 3, heavy_coin = 1, bomb_coin = 0,
-  lucky_coin = 2, glass_coin = 5, sticky_coin = 4,
-}
-
 local CS = {}
 
 CS.phase         = "idle"     -- "idle" | "in" | "open" | "out"
@@ -62,13 +56,19 @@ local function inRect(x, y, r)
   return x >= r.x and x <= r.x + r.w and y >= r.y and y <= r.y + r.h
 end
 
--- Builds the placeholder inventory from the player-coin registry (the
--- player-ownable coins) so the overlay lists every type with a count.
+-- Builds the pouch inventory from the PLAYER's real coin inventory
+-- (components/coins/inventory.lua) — the same counts shown on the map's coin
+-- collection. Lists every player coin and every (conquerable) house coin so the
+-- in-house pouch and the outside-the-house collection always match.
 local function buildInventory()
   local inv = {}
   for i = 1, #PlayerCoins.coins do
     local def = PlayerCoins.coins[i]
-    inv[#inv + 1] = { def = def, count = SAMPLE_COUNTS[def.id] or 0 }
+    inv[#inv + 1] = { def = def, count = Inventory.count(def.id) }
+  end
+  for i = 1, #HouseCoins.coins do
+    local def = HouseCoins.coins[i]
+    inv[#inv + 1] = { def = def, count = Inventory.count(def.id) }
   end
   return inv
 end
@@ -111,7 +111,13 @@ function CS.open(gameState)
   CS.phase    = "in"
   CS.animTime = 0
   CS.slideY   = SCREEN_H
-  if CS.collection then CS.collection:close() end
+  if CS.collection then
+    -- Refresh from the player's live inventory so coins bought in the shop or
+    -- won from a boss this run show up, and clear the prior floor's picks.
+    CS.collection.inventory = buildInventory()
+    CS.collection.tray = {}
+    CS.collection:close()
+  end
 end
 
 -- ---------- update ----------

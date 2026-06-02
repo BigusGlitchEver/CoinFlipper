@@ -8,6 +8,7 @@ local L          = require("states.shop.layout")
 local Inventory  = require("states.shop.inventory")
 local Render     = require("states.shop.render")
 local Collection = require("components.player.collection")
+local CoinInv    = require("components.coins.inventory")   -- the player's real coin inventory
 
 local lg  = love.graphics
 local lm  = love.mouse
@@ -126,7 +127,8 @@ function Shop:mousepressed(mx, my, button)
   if kind == "card" then
     Collection.addCard(slot.def.id)
   else
-    Collection.addCoins(slot.def.id, C.COIN_PACK)
+    -- Coins go to the player's real inventory (shown in the pouch + on the map).
+    CoinInv.add(slot.def.id, C.COIN_PACK)
   end
 end
 
