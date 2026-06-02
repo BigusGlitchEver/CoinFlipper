@@ -11,6 +11,16 @@ local Services = {
   buildings = Buildings,
 }
 
+-- Per-house conquest flags, keyed by the house display name used in states/map.
+-- The spawn pool reads these to decide whether a house's coin can appear on a
+-- board; states/map.lua flips a flag (and grants coins) when a boss is beaten.
+-- Not wired to anything else yet — this is the hook other systems read from.
+Services.conqueredHouses = {
+  Grandma = false,
+  Cat     = false,
+  GymBro  = false,
+}
+
 -- Per-frame tick: accrue passive Marbles from conquered buildings.
 function Services.update(dt)
   Services.bank:accrue(Services.buildings.totalIncome(), dt)

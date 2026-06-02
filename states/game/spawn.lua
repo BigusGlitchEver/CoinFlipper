@@ -7,6 +7,8 @@ local L          = require("states.game.layout")
 local Coin       = require("entities.coin")
 local PlayerCoin = require("entities.player_coin")
 local Items      = require("data.board_coins")
+local Services   = require("services")
+local HouseCoins = require("data.house_coins")
 
 local floor   = math.floor
 local max     = math.max
@@ -123,7 +125,44 @@ function M.scatterBoard()
       end
     end
   end
+
+  -- House coins: once a house is conquered, its special coin joins the spawn
+  -- pool. Gated by Services.conqueredHouses (all false by default), so this is
+  -- a no-op until a boss is actually beaten.
+  M.scatterHouseCoins(coins)
+
   return coins
+end
+
+-- Places one of each conquered house's coin onto the board (as a PlayerCoin so
+-- it carries the degradation tracker, break visuals, and its mechanic fields).
+-- Appends into the given coins array. No-op when no house is conquered.
+function M.scatterHouseCoins(coins)
+  local conq = Services.conqueredHouses
+  if not conq then return end
+  local maxAttempts = 60
+  for houseName, isConq in pairs(conq) do
+    local def = isConq and HouseCoins.forHouse(houseName) or nil
+    if def then
+      local cr = floor(L.coinR * (def.radiusMult or 1))
+      for attempt = 1, maxAttempts do
+        local x, y = randStartPoint(cr)
+        local ok = not inAnyZone(x, y, cr)
+        if ok then
+          for j = 1, #coins do
+            local c = coins[j]
+            local dx, dy = x - c.x, y - c.y
+            local sep = cr + c.radius + 12
+            if (dx * dx + dy * dy) < (sep * sep) then ok = false; break end
+          end
+        end
+        if ok then
+          coins[#coins + 1] = PlayerCoin(def, x, y, cr)
+          break
+        end
+      end
+    end
+  end
 end
 
 -- Called every update frame. Adds random food-coin tokens when the resting

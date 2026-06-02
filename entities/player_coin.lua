@@ -47,6 +47,11 @@ function PlayerCoin:new(def, x, y, radius)
   self.playerColor  = def and def.color        -- overrides tier fill in Coin:draw
   -- Set itemType to the coin's id so spawn/replenish checks work correctly.
   self.itemType     = (def and def.id) or "coin"
+  -- House-coin mechanics (nil for ordinary player coins). flip.lua reads these.
+  self.mechanic           = def and def.mechanic            -- e.g. "push" (Cat Coin)
+  self.powerMult          = def and def.powerMult           -- e.g. 1.3 (Protein)
+  self.onBreakSpawnBasics = def and def.onBreakSpawnBasics  -- e.g. 2 (Cookie)
+  self.scoreMult          = (def and def.scoreMult) or self.scoreMult
 end
 
 -- Advances the degradation tracker. Returns true on the flip that breaks the

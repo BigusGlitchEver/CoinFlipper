@@ -2,14 +2,17 @@
 -- Shot math + press resolution + the flip/chain launch path. Pure logic over
 -- the shared L layout and the active game state `self`; no drawing.
 
-local C     = require("states.game.config")
-local L     = require("states.game.layout")
-local Spawn = require("states.game.spawn")
-local Items = require("data.board_coins")
-local Tiers = require("data.coin_tiers")
+local C           = require("states.game.config")
+local L           = require("states.game.layout")
+local Spawn       = require("states.game.spawn")
+local Items       = require("data.board_coins")
+local Tiers       = require("data.coin_tiers")
+local PlayerCoin  = require("entities.player_coin")
+local PlayerCoins = require("data.player_coins")
 
 local sqrt  = math.sqrt
 local max   = math.max
+local min   = math.min
 local cos   = math.cos
 local sin   = math.sin
 local pi    = math.pi
@@ -213,6 +216,72 @@ local function resolveFlip(self, coin, landingX, landingY, depth)
 end
 M.resolveFlip = resolveFlip
 
+-- ---------- House-coin helpers (gated by coin type; no effect on others) ----------
+
+-- Cookie Coin crumble: spawn n Basic player coins around a landing point.
+local function spawnBasics(self, x, y, n)
+  local def = PlayerCoins.byId("basic_coin")
+  if not def then return end
+  local cr = L.coinR
+  local bx, by, bw, bh = L.boardX, L.boardY, L.boardW, L.boardH
+  n = n or 0
+  for i = 1, n do
+    local ang = (i / max(1, n)) * 2 * pi
+    local nx  = max(bx + cr, min(bx + bw - cr, x + cos(ang) * cr * 1.2))
+    local ny  = max(by + cr, min(by + bh - cr, y + sin(ang) * cr * 1.2))
+    self.coins[#self.coins + 1] = PlayerCoin(def, nx, ny, cr)
+  end
+end
+
+-- Scores a coin at its CURRENT resting position using only its tier multiplier
+-- (no chain bonus, no run multiplier). Used by the Cat Coin push.
+local function scorePushedCoin(self, coin)
+  local cr       = coin.radius
+  local tierMult = Tiers[(coin.tier or 0) + 1].mult
+  local zones    = L.zones
+  for i = #zones, 1, -1 do
+    local z = zones[i]
+    if coin.x >= z.x - cr and coin.x <= z.x + z.w + cr
+       and coin.y >= z.y - cr and coin.y <= z.y + z.h + cr then
+      local gain = max(1, floor(z.points * tierMult))
+      self.marbles      = self.marbles + gain
+      self.floorMarbles = (self.floorMarbles or 0) + gain
+      self.runMarbles   = (self.runMarbles   or 0) + gain
+      coin.used = true   -- scored in a zone: retire it where it slid to
+      return
+    end
+  end
+  -- Slid into the white zone: no score, coin stays live where it landed.
+end
+
+-- Cat Coin push: any resting coin whose disc the cat's landing disc touches is
+-- SHOVED sideways (perpendicular to the cat's incoming flight) by a fixed
+-- distance, clamped to the board, then scored at its new resting spot. Replaces
+-- the chain launch for the Cat Coin only.
+local function catPush(self, catCoin, lx, ly)
+  local a       = catCoin.launchAngle or 0
+  local px, py  = -sin(a), cos(a)              -- unit perpendicular to flight
+  local lr      = catCoin.radius
+  local dist    = catCoin.pushDistance or 60
+  local bx, by, bw, bh = L.boardX, L.boardY, L.boardW, L.boardH
+  for i = 1, #self.coins do
+    local t = self.coins[i]
+    if t ~= catCoin and not t.flipping and not t.used and not t.broken then
+      local dx, dy = t.x - lx, t.y - ly
+      local sumR   = lr + t.radius
+      if dx * dx + dy * dy < sumR * sumR then
+        -- Push along whichever perpendicular side the coin already sits on.
+        local sign = (dx * px + dy * py) >= 0 and 1 or -1
+        local nx = max(bx + t.radius, min(bx + bw - t.radius, t.x + px * sign * dist))
+        local ny = max(by + t.radius, min(by + bh - t.radius, t.y + py * sign * dist))
+        t.x, t.y           = nx, ny
+        t.startX, t.startY = nx, ny
+        scorePushedCoin(self, t)
+      end
+    end
+  end
+end
+
 -- Forward-declared because tryChainFlip calls fireFlip and fireFlip's launch
 -- callback calls tryChainFlip.
 local fireFlip, tryChainFlip
@@ -235,6 +304,8 @@ fireFlip = function(self, coin, contactX, contactY, depth)
   if region and region.arc then arc = region.arc end
   -- Rubber Floor: boost power so every shot reaches a wall and bounces back.
   if self.ecForceBounce then power = power * 2.0 end
+  -- Protein Shake Coin: extra launch power (coin-type gated; nil for all others).
+  if coin.powerMult then power = power * coin.powerMult end
   if depth == 0 then self.activeCoin = coin end
   coin:launch(angle, power, arc, item, function(lx, ly)
     local zone, gain = resolveFlip(self, coin, lx, ly, depth)
@@ -244,6 +315,10 @@ fireFlip = function(self, coin, contactX, contactY, depth)
         -- Until then they stay live (used=false) so they can be flipped again.
         if coin:onScore() then
           coin.used = true   -- broken coins are retired so replenish ignores them
+          -- Cookie Coin crumble: spawn N Basic Coins at the landing point.
+          if coin.onBreakSpawnBasics then
+            spawnBasics(self, lx, ly, coin.onBreakSpawnBasics)
+          end
         end
       else
         coin.used = true   -- food coins retire permanently on any scoring flip
@@ -298,11 +373,18 @@ fireFlip = function(self, coin, contactX, contactY, depth)
       end
     end
 
-    -- Chain reaction: always propagate — the flipping flag on each coin
-    -- prevents cycles. The spawn-multiplication gate above (depth <= cap,
-    -- egg only, not isSpawned) is the only thing that limits splitting;
-    -- the knock-on chain itself is unlimited so all coins behave the same.
-    tryChainFlip(self, coin, lx, ly, depth + 1)
+    -- Cat Coin: instead of a chain launch, SHOVE touching coins sideways.
+    -- Only this coin type takes the push branch; every other coin chains
+    -- exactly as before.
+    if coin.mechanic == "push" then
+      catPush(self, coin, lx, ly)
+    else
+      -- Chain reaction: always propagate — the flipping flag on each coin
+      -- prevents cycles. The spawn-multiplication gate above (depth <= cap,
+      -- egg only, not isSpawned) is the only thing that limits splitting;
+      -- the knock-on chain itself is unlimited so all coins behave the same.
+      tryChainFlip(self, coin, lx, ly, depth + 1)
+    end
     if depth == 0 then self.activeCoin = nil end
   end, L.boardX + coin.radius, L.boardY + coin.radius,
        L.boardW - coin.radius * 2, L.boardH - coin.radius * 2)
