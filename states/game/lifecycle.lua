@@ -17,9 +17,10 @@ local MarbleEvent = require("states.game.marble_event")
 local Boss        = require("states.game.boss")
 local CardsSelect = require("states.game.cards_select")
 local CoinsSelect = require("states.game.coins_select")
-local Cards       = require("states.game.cards")
-local CardEffects = require("states.game.card_effects")
-local CardPanel   = require("ui.card_panel")
+local Cards            = require("states.game.cards")
+local CardEffects      = require("states.game.card_effects")
+local EventCardEffects = require("states.game.event_card_effects")
+local CardPanel        = require("ui.card_panel")
 
 local lm = love.mouse
 
@@ -111,7 +112,8 @@ function M._beginFloorAfterCoins(self)
     M.setRunState(self, "boss_fight")
   else
     self.runState = "playing"
-    M.rebuildCardPanel(self)   -- apply the run's card effects as the floor starts
+    M.rebuildCardPanel(self)       -- apply bicycle card effects
+    EventCardEffects.apply(self)   -- apply the accepted event card (if any)
     lm.setVisible(false)
   end
 end
@@ -146,6 +148,9 @@ end
 -- prompt; any earlier floor goes STRAIGHT to the pre-floor event-card offer
 -- (the single between-floor screen — no separate "shop or skip" overlay).
 function M.advanceStage(self)
+  -- Floor-completion bonuses fire before transitioning (threshold_gamble triple,
+  -- zone penalty double, lights-out triple). Also clears activeEventCard.
+  EventCardEffects.onFloorComplete(self)
   if self.floor >= NUM_FLOORS then
     M.setRunState(self, "boss_prompt")
   else

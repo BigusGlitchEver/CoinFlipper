@@ -155,6 +155,13 @@ local function resolveFlip(self, coin, landingX, landingY, depth)
       self.safetyNetCharges = self.safetyNetCharges - 1
       self.flipsLeft = (self.flipsLeft or 0) + 1
     end
+    -- Double or Nothing: any miss wipes the run-marble total.
+    if self.ecDoubleOrNothing then
+      self.runMarbles   = 0
+      self.marbles      = 0
+      self.floorMarbles = 0
+      self.ecDoubleOrNothing = false
+    end
     return "off_board_miss", 0
   end
 
@@ -167,7 +174,9 @@ local function resolveFlip(self, coin, landingX, landingY, depth)
     local z = zones[i]
     if landingX >= z.x - cr and landingX <= z.x + z.w + cr and
        landingY >= z.y - cr and landingY <= z.y + z.h + cr then
-      local gain = max(1, floor(z.points * tierMult * self.multiplier * chainMult * scoreMult))
+      -- Chain Breaker: 5× base score but multiplier capped. Apply bonus before cap.
+      local chainCapBonus = self.ecChainCapBonus and 5 or 1
+      local gain = max(1, floor(z.points * tierMult * self.multiplier * chainMult * scoreMult * chainCapBonus))
       -- Double Down: consumed on the first scoring hit this floor.
       if self.doubleNextFlip then
         gain = gain * 2
@@ -177,6 +186,10 @@ local function resolveFlip(self, coin, landingX, landingY, depth)
       self.floorMarbles = (self.floorMarbles or 0) + gain
       self.runMarbles   = (self.runMarbles   or 0) + gain
       self.multiplier   = self.multiplier + 1
+      -- Chain Breaker: cap the multiplier after incrementing.
+      if self.ecChainCap and self.multiplier > self.ecChainCap then
+        self.multiplier = self.ecChainCap
+      end
       return POINTS_TO_ZONE[z.points] or "blue", gain
     end
   end
@@ -187,6 +200,13 @@ local function resolveFlip(self, coin, landingX, landingY, depth)
   if (self.safetyNetCharges or 0) > 0 then
     self.safetyNetCharges = self.safetyNetCharges - 1
     self.flipsLeft = (self.flipsLeft or 0) + 1
+  end
+  -- Double or Nothing: any miss wipes the run-marble total.
+  if self.ecDoubleOrNothing then
+    self.runMarbles   = 0
+    self.marbles      = 0
+    self.floorMarbles = 0
+    self.ecDoubleOrNothing = false
   end
   return "white_miss", 0
 end
@@ -212,6 +232,8 @@ fireFlip = function(self, coin, contactX, contactY, depth)
   -- (and applies the coin item's power_scale, e.g. gold coins go half as far).
   local power, arc = shotFor(item, offDist)
   if region and region.arc then arc = region.arc end
+  -- Rubber Floor: boost power so every shot reaches a wall and bounces back.
+  if self.ecForceBounce then power = power * 2.0 end
   if depth == 0 then self.activeCoin = coin end
   coin:launch(angle, power, arc, item, function(lx, ly)
     local zone, gain = resolveFlip(self, coin, lx, ly, depth)

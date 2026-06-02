@@ -5,13 +5,14 @@
 -- race). Pure function over the game state `self`; game.lua's Game:update
 -- delegates straight here.
 
-local C           = require("states.game.config")
-local MarbleEvent = require("states.game.marble_event")
-local Boss        = require("states.game.boss")
-local CardsSelect = require("states.game.cards_select")
-local CoinsSelect = require("states.game.coins_select")
-local Hover       = require("states.game.hover")
-local Lifecycle   = require("states.game.lifecycle")
+local C                = require("states.game.config")
+local MarbleEvent      = require("states.game.marble_event")
+local Boss             = require("states.game.boss")
+local CardsSelect      = require("states.game.cards_select")
+local CoinsSelect      = require("states.game.coins_select")
+local Hover            = require("states.game.hover")
+local Lifecycle        = require("states.game.lifecycle")
+local EventCardEffects = require("states.game.event_card_effects")
 
 local lm = love.mouse
 
@@ -68,6 +69,7 @@ function M.run(self, dt)
   if self.scoreFlash  > 0 then self.scoreFlash  = self.scoreFlash  - dt end
   if self.bonusFlash  > 0 then self.bonusFlash  = self.bonusFlash  - dt end
   if self.cardPanel then self.cardPanel:update(dt) end
+  EventCardEffects.update(self, dt)
 
   -- ── Boss fight: unlimited flips, boss timer, race ─────────────────────
   -- The board is NOT restocked during the boss fight, so coins never
@@ -104,7 +106,8 @@ function M.run(self, dt)
   -- "progress to next floor" arrow on the progress bar but keeps play going —
   -- the clear/win screen only appears when the player clicks that arrow or
   -- runs out of moves.
-  local thresh = FLOOR_THRESHOLDS[self.floor] or 0
+  -- ecThresholdMult doubles the floor target for the threshold_gamble event card.
+  local thresh = (FLOOR_THRESHOLDS[self.floor] or 0) * (self.ecThresholdMult or 1)
   if (self.floorMarbles or 0) >= thresh then
     self.floorTargetMet = true
   end
