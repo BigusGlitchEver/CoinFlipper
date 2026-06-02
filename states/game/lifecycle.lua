@@ -325,16 +325,16 @@ function M.enter(self, houseName)
   -- from Cards.activeDefs once the player confirms their picks each floor.
   self.cardPanel = CardPanel(0, 0, L.panelW - 20)
 
-  -- Card-selection phase setup (pre-allocates its layout tables). Floor 1 of a
-  -- fresh run opens the panel with nothing selected; tests skip the phase.
+  -- Cards are collected during the run via the event-card offer, not pre-selected.
+  -- Pre-allocate the tables CardsSelect needs (sidebar panel etc.) but skip the
+  -- selection screen entirely — coin select opens immediately instead.
   CardsSelect.init(self)
   CoinsSelect.init(self)
   if TEST_MODE then
     lm.setVisible(false)
   else
-    -- Run start: card select first; on confirm the update loop opens coin
-    -- select; on its confirm, Floor 1 begins.
-    M.enterSelecting(self)
+    -- Skip card select; go straight to coin select, then the Floor 1 card offer.
+    M.enterCoinSelect(self, "floor")
   end
 end
 
