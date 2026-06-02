@@ -94,6 +94,7 @@ function Offer:enter(prev, context)
       desc    = lg.newFont(10),
       flavor  = lg.newFont(10),
       btn     = lg.newFont(13),
+      mystery = lg.newFont(56),   -- big "?" on the face-down card
     }
   end
 

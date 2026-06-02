@@ -37,51 +37,40 @@ local TYPE_COLOR = {
 
 local function col(t, a) lg.setColor(t[1], t[2], t[3], a or 1) end
 
--- ---------- The event card ----------
-local function drawCard(card, fonts, a)
-  local tc = TYPE_COLOR[card.type] or INK
-
-  -- White base + a faint type-colored wash + the type border.
-  col(WHITE, a)
+-- ---------- The event card (FACE-DOWN) ----------
+-- The card is a blind gamble: its identity stays hidden until accepted, so we
+-- render a mystery card back rather than the card's real type/name/description.
+local BACK_FILL = rgb(0x2A, 0x20, 0x3A)   -- dark mystery purple
+local BACK_TRIM = rgb(0xC8, 0xA8, 0x50)   -- gold trim
+local function drawCard(_card, fonts, a)
+  -- Card back.
+  col(BACK_FILL, a)
   lg.rectangle("fill", CX, CY, CW, CH, 6, 6)
-  lg.setColor(tc[1], tc[2], tc[3], 0.12 * a)
-  lg.rectangle("fill", CX, CY, CW, CH, 6, 6)
-  lg.setColor(tc[1], tc[2], tc[3], a)
+  lg.setColor(BACK_TRIM[1], BACK_TRIM[2], BACK_TRIM[3], a)
   lg.setLineWidth(3)
   lg.rectangle("line", CX, CY, CW, CH, 6, 6)
+  -- Inner decorative frame.
+  lg.setColor(BACK_TRIM[1], BACK_TRIM[2], BACK_TRIM[3], 0.45 * a)
+  lg.setLineWidth(1)
+  lg.rectangle("line", CX + 8, CY + 8, CW - 16, CH - 16, 4, 4)
 
-  local pad = 8
-  local tx, tw = CX + pad, CW - pad * 2
+  local tx, tw = CX + 8, CW - 16
 
-  -- Type label.
+  -- "MYSTERY CARD" label up top.
   lg.setFont(fonts.type)
-  lg.setColor(tc[1], tc[2], tc[3], a)
-  lg.printf(string.upper(card.type or ""), tx, CY + 7, tw, "center")
+  lg.setColor(BACK_TRIM[1], BACK_TRIM[2], BACK_TRIM[3], a)
+  lg.printf("MYSTERY CARD", tx, CY + 18, tw, "center")
 
-  -- Name.
-  lg.setFont(fonts.name)
-  col(INK, a)
-  lg.printf(card.name or "?", tx, CY + 22, tw, "center")
+  -- Big "?" in the center.
+  lg.setFont(fonts.mystery)
+  col(WHITE, a)
+  local qh = fonts.mystery:getHeight()
+  lg.printf("?", tx, CY + floor((CH - qh) * 0.5), tw, "center")
 
-  -- Divider.
-  lg.setColor(tc[1], tc[2], tc[3], 0.5 * a)
-  lg.setLineWidth(1)
-  lg.line(CX + pad, CY + 48, CX + CW - pad, CY + 48)
-
-  -- Description.
-  lg.setFont(fonts.desc)
-  col(INK, a)
-  lg.printf(card.description or "", tx, CY + 54, tw, "center")
-
-  -- Divider.
-  lg.setColor(tc[1], tc[2], tc[3], 0.5 * a)
-  lg.setLineWidth(1)
-  lg.line(CX + pad, CY + 150, CX + CW - pad, CY + 150)
-
-  -- Flavor (kid voice).
+  -- Gamble nudge at the bottom.
   lg.setFont(fonts.flavor)
-  lg.setColor(INK[1], INK[2], INK[3], 0.70 * a)
-  lg.printf('"' .. (card.flavor or "") .. '"', tx, CY + 158, tw, "center")
+  lg.setColor(WHITE[1], WHITE[2], WHITE[3], 0.65 * a)
+  lg.printf("take the gamble?", tx, CY + CH - 30, tw, "center")
 end
 
 -- ---------- Buttons ----------

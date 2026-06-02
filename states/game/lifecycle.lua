@@ -65,20 +65,18 @@ function M.returnToGame(fn)
 end
 
 -- Shows the pre-floor event-card offer, then runs `continueFn(self)` when the
--- player takes or skips it. VISIT SHOP (floors 2+) jumps to the shop, which
--- returns to `shopReturnState` (default "between"). In headless tests the offer
--- is skipped entirely so existing transition tests run unchanged.
-function M.offerThenContinue(self, floorCtx, continueFn, shopReturnState)
+-- player takes or skips it. VISIT SHOP (floors 2+) jumps to the shop; leaving
+-- the shop runs the SAME continuation, so shopping just advances into the floor
+-- afterwards. In headless tests the offer is skipped so transition tests run
+-- unchanged.
+function M.offerThenContinue(self, floorCtx, continueFn)
   if M.TEST_MODE then continueFn(self); return end
   StateMachine.switch("card_offer", {
     floor    = floorCtx,
     onTakeIt = function() M.returnToGame(continueFn) end,
     onSkip   = function() M.returnToGame(continueFn) end,
     onShop   = (floorCtx == 1) and nil or function()
-      StateMachine.switch("shop", {
-        runMarbles    = self.runMarbles,
-        returnRunState = shopReturnState or "between",
-      })
+      StateMachine.switch("shop", { runMarbles = self.runMarbles, resume = continueFn })
     end,
   })
 end
@@ -145,12 +143,16 @@ function M.setRunState(self, state)
 end
 
 -- Advances past a cleared floor: clearing floor 3 opens the boss challenge
--- prompt; any earlier floor shows the floor-clear screen.
+-- prompt; any earlier floor goes STRAIGHT to the pre-floor event-card offer
+-- (the single between-floor screen — no separate "shop or skip" overlay).
 function M.advanceStage(self)
   if self.floor >= NUM_FLOORS then
     M.setRunState(self, "boss_prompt")
   else
-    M.setRunState(self, "between")
+    M.offerThenContinue(self, self.floor + 1, function(s)
+      s.floor = s.floor + 1
+      M.resetFloor(s)
+    end)
   end
 end
 
@@ -245,7 +247,13 @@ function M.enter(self, houseName)
     self.armedDotX      = nil
     self.armedDotY      = nil
     self.toolX, self.toolY = lm.getPosition()
-    M.setRunState(self, data.runState or "between")
+    -- After the offer's VISIT SHOP, leaving the shop runs the stashed
+    -- continuation (advance into the floor); otherwise just show the overlay.
+    if data.resume then
+      data.resume(self)
+    else
+      M.setRunState(self, data.runState or "between")
+    end
     return
   end
 

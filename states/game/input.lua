@@ -47,21 +47,20 @@ function M.mousepressed(self, x, y, button)
   if rs ~= "playing" and rs ~= "boss_fight" then
     local action = Overlays.hitTest(self, x, y)
     if action == "next_floor" then
-      -- Pre-floor event-card offer first; TAKE IT / SKIP BOTH then advances the
-      -- floor, VISIT SHOP returns here to the between overlay. (Skipped in tests.)
-      Lifecycle.offerThenContinue(self, self.floor + 1, function(s)
-        s.floor = s.floor + 1
-        Lifecycle.resetFloor(s)
-      end, "between")
+      -- Legacy path: the floor-clear flow now goes straight to the event-card
+      -- offer in advanceStage, so the between overlay (and this token) no longer
+      -- appears. Kept as a safe fallback that advances the floor.
+      self.floor = self.floor + 1
+      Lifecycle.resetFloor(self)
     elseif action == "visit_shop" then
       -- The shop spends the run's Marbles; it returns to this between overlay.
       StateMachine.switch("shop", { runMarbles = self.runMarbles })
     elseif action == "challenge_boss" then
       -- Pre-boss event-card offer; on take/skip the boss fight begins, VISIT
-      -- SHOP returns to the boss prompt. (Skipped in tests.)
+      -- SHOP then continues into the boss fight after leaving. (Skipped in tests.)
       Lifecycle.offerThenContinue(self, 4, function(s)
         Lifecycle.enterBossFight(s)
-      end, "boss_prompt")
+      end)
     elseif action == "decline_boss" then
       -- Take the winnings and leave: bank the run, house stays unconquered.
       if Services.bank then Services.bank:deposit(self.runMarbles or 0) end

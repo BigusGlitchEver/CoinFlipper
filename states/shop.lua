@@ -21,8 +21,10 @@ local Shop = {}
 function Shop:enter(prev, ctx)
   ctx = ctx or {}
   self.wallet = ctx.runMarbles or 0
-  -- Where LEAVE returns to on the game state (default the between overlay; the
-  -- pre-boss offer passes "boss_prompt" so the player lands back on the prompt).
+  -- Where LEAVE returns to. If `resume` is set (shop reached from the event-card
+  -- offer), leaving runs it to advance into the floor. Otherwise fall back to a
+  -- runState overlay (default "between").
+  self._resume         = ctx.resume
   self._returnRunState = ctx.returnRunState or "between"
 
   L.rebuild()
@@ -134,7 +136,11 @@ end
 
 function Shop:_leave()
   local Lifecycle = require("states.game.lifecycle")
-  Lifecycle.pendingShopReturn = { runMarbles = self.wallet, runState = self._returnRunState }
+  Lifecycle.pendingShopReturn = {
+    runMarbles = self.wallet,
+    runState   = self._returnRunState,
+    resume     = self._resume,
+  }
   StateMachine.switch("game")
 end
 
