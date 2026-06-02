@@ -66,12 +66,18 @@ function PlayerCoin:onScore()
   return false
 end
 
--- True when exactly one scoring flip remains before this coin breaks.
--- Glass coin starts cracked (breakPoint 1, 0 calls → 1−0 = 1).
+-- True when the NEXT scoring flip would break this coin — i.e. it's one flip
+-- from breaking. Predicts the tracker's next onScore() without mutating it, so
+-- it's correct for fast-wear coins too (Heavy/Protein add 2 wear per flip, so
+-- they crack a flip earlier than a call-count would suggest).
 function PlayerCoin:isCracked()
   if self.broken then return false end
   local t = self.tracker
-  return t ~= nil and t.breakPoint ~= nil and (t.breakPoint - t.calls) == 1
+  if not t or not t.breakPoint then return false end
+  local nextCalls = t.calls + 1
+  local nextWear  = t.wear + t.step
+  if t.grace and nextCalls == 1 then return false end  -- next flip is still the safe one
+  return nextWear >= t.breakPoint
 end
 
 -- Two tilted grey halves with a jagged crack between them.
