@@ -5,6 +5,7 @@
 -- the game state `self`; game.lua delegates Game:enter / Game:exit here and the
 -- update/input modules call these transitions.
 
+local StateMachine = require("statemachine")
 local Services    = require("services")
 local Map         = require("states.map")
 local Items       = require("data.board_coins")
@@ -42,6 +43,46 @@ end
 
 local M = {}
 
+-- Exposed so other game modules (input.lua) can match the headless-test gate.
+M.TEST_MODE = TEST_MODE
+
+-- Hand-off set by states/shop.lua on LEAVE: { runMarbles, runState }. When
+-- present, the next M.enter restores the in-progress run (board/coins/floor are
+-- still intact on the Game singleton) and drops back to the given overlay
+-- (default "between") instead of starting a fresh run.
+M.pendingShopReturn = nil
+
+-- Hand-off set by M.returnToGame: a function(self) run once the game state is
+-- active again, WITHOUT resetting the run. Used to resume a transition after a
+-- sub-state (the card offer) hands control back.
+M.pendingResume = nil
+
+-- Called by a sub-state (e.g. card_offer) to return control to the game state
+-- and run `fn(self)` once it is active again, skipping the normal run reset.
+function M.returnToGame(fn)
+  M.pendingResume = fn
+  StateMachine.switch("game")
+end
+
+-- Shows the pre-floor event-card offer, then runs `continueFn(self)` when the
+-- player takes or skips it. VISIT SHOP (floors 2+) jumps to the shop, which
+-- returns to `shopReturnState` (default "between"). In headless tests the offer
+-- is skipped entirely so existing transition tests run unchanged.
+function M.offerThenContinue(self, floorCtx, continueFn, shopReturnState)
+  if M.TEST_MODE then continueFn(self); return end
+  StateMachine.switch("card_offer", {
+    floor    = floorCtx,
+    onTakeIt = function() M.returnToGame(continueFn) end,
+    onSkip   = function() M.returnToGame(continueFn) end,
+    onShop   = (floorCtx == 1) and nil or function()
+      StateMachine.switch("shop", {
+        runMarbles    = self.runMarbles,
+        returnRunState = shopReturnState or "between",
+      })
+    end,
+  })
+end
+
 -- Enter the pre-floor card-selection phase: the board is fully set up but
 -- frozen while the player picks their cards. Cursor is shown so they can click.
 function M.enterSelecting(self)
@@ -61,10 +102,10 @@ function M.enterCoinSelect(self, target)
   lm.setVisible(true)
 end
 
--- Runs when the coin select confirms (CONTINUE). Grabs the player's coin
--- selection, spawns those coins onto the already-scattered food-coin board,
--- then starts whatever the coin screen was gating: a normal floor or the boss.
-function M.startAfterCoinSelect(self)
+-- The actual floor/boss start: spawn the chosen coins onto the board, then
+-- begin play (or the boss fight). Split out so the Floor 1 card offer can run
+-- between coin-select CONTINUE and this.
+function M._beginFloorAfterCoins(self)
   self.selectedPlayerCoins = CoinsSelect.getSelectedCoins()
   Spawn.spawnPlayerCoins(self)
   if self.coinSelectTarget == "boss" then
@@ -75,6 +116,17 @@ function M.startAfterCoinSelect(self)
     M.rebuildCardPanel(self)   -- apply the run's card effects as the floor starts
     lm.setVisible(false)
   end
+end
+
+-- Runs when the coin select confirms (CONTINUE). Floor 1's event-card offer is
+-- shown here (right after coin select, per the offer flow); floors 2/3 and the
+-- boss already saw their offer at the transition click, so they begin directly.
+function M.startAfterCoinSelect(self)
+  if self.coinSelectTarget == "floor" and self.floor == 1 then
+    M.offerThenContinue(self, 1, M._beginFloorAfterCoins, nil)
+    return
+  end
+  M._beginFloorAfterCoins(self)
 end
 
 -- Sets the run state and fires any one-time side-effects. Showing an overlay
@@ -177,6 +229,44 @@ function M.rebuildCardPanel(self)
 end
 
 function M.enter(self, houseName)
+  -- Shop-return: restore the in-progress run and show the between overlay. The
+  -- Game singleton kept its board/coins/floor while the shop was up; we only
+  -- update the spent run-Marble total and re-arm the transient input state.
+  if M.pendingShopReturn then
+    local data = M.pendingShopReturn
+    M.pendingShopReturn = nil
+    self.runMarbles = data.runMarbles or self.runMarbles
+    L.rebuild()
+    F.ensure()
+    self.activeCoin    = nil
+    self.hoveredCoin    = nil
+    self.conflictCount  = 0
+    self.conflictIdx    = 1
+    self.armedDotX      = nil
+    self.armedDotY      = nil
+    self.toolX, self.toolY = lm.getPosition()
+    M.setRunState(self, data.runState or "between")
+    return
+  end
+
+  -- Resume-from-sub-state (card offer): the run is intact on the singleton; just
+  -- re-arm transient input and run the stashed continuation (start floor / boss).
+  if M.pendingResume then
+    local fn = M.pendingResume
+    M.pendingResume = nil
+    L.rebuild()
+    F.ensure()
+    self.activeCoin    = nil
+    self.hoveredCoin    = nil
+    self.conflictCount  = 0
+    self.conflictIdx    = 1
+    self.armedDotX      = nil
+    self.armedDotY      = nil
+    self.toolX, self.toolY = lm.getPosition()
+    if fn then fn(self) end
+    return
+  end
+
   self.houseName    = houseName or "?"
   self.floor        = 1
   self.marbles      = 0
@@ -188,6 +278,7 @@ function M.enter(self, houseName)
   self.floorTargetMet = false
   self.bossScoreMult  = 1   -- 1 during normal play; raised by Boss.onFightStart
   self.bossMarbles    = 0
+  self.activeEventCard = nil  -- set when the player accepts a pre-floor event card
 
   L.rebuild()
   M.loadFloorBoard(self)

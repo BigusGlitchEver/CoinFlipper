@@ -5,8 +5,10 @@
 local StateMachine = require("statemachine")
 local Services     = require("services")
 
-local Map  = require("states.map")
-local Game = require("states.game")
+local Map       = require("states.map")
+local Game      = require("states.game")
+local Shop      = require("states.shop")
+local CardOffer = require("states.card_offer")
 
 function love.load(arg)
   -- Headless smoke test entry: `lovec . --test` runs assertions and exits.
@@ -25,8 +27,10 @@ function love.load(arg)
   love.window.setTitle("Coin Flipper")
   love.graphics.setBackgroundColor(0.10, 0.12, 0.16)
 
-  StateMachine.register("map",  Map)
-  StateMachine.register("game", Game)
+  StateMachine.register("map",        Map)
+  StateMachine.register("game",       Game)
+  StateMachine.register("shop",       Shop)
+  StateMachine.register("card_offer", CardOffer)
   StateMachine.switch("map")
 end
 
@@ -50,4 +54,8 @@ end
 
 function love.mousemoved(x, y)
   StateMachine.mousemoved(x, y)
+end
+
+function love.wheelmoved(x, y)
+  StateMachine.wheelmoved(x, y)
 end

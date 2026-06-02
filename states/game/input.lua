@@ -47,10 +47,21 @@ function M.mousepressed(self, x, y, button)
   if rs ~= "playing" and rs ~= "boss_fight" then
     local action = Overlays.hitTest(self, x, y)
     if action == "next_floor" then
-      self.floor = self.floor + 1
-      Lifecycle.resetFloor(self)
+      -- Pre-floor event-card offer first; TAKE IT / SKIP BOTH then advances the
+      -- floor, VISIT SHOP returns here to the between overlay. (Skipped in tests.)
+      Lifecycle.offerThenContinue(self, self.floor + 1, function(s)
+        s.floor = s.floor + 1
+        Lifecycle.resetFloor(s)
+      end, "between")
+    elseif action == "visit_shop" then
+      -- The shop spends the run's Marbles; it returns to this between overlay.
+      StateMachine.switch("shop", { runMarbles = self.runMarbles })
     elseif action == "challenge_boss" then
-      Lifecycle.enterBossFight(self)
+      -- Pre-boss event-card offer; on take/skip the boss fight begins, VISIT
+      -- SHOP returns to the boss prompt. (Skipped in tests.)
+      Lifecycle.offerThenContinue(self, 4, function(s)
+        Lifecycle.enterBossFight(s)
+      end, "boss_prompt")
     elseif action == "decline_boss" then
       -- Take the winnings and leave: bank the run, house stays unconquered.
       if Services.bank then Services.bank:deposit(self.runMarbles or 0) end
@@ -149,6 +160,12 @@ function M.mousemoved(self, x, y)
     CardsSelect.mousemoved(self, x, y)
   elseif self.runState == "coins_selecting" then
     CoinsSelect.mousemoved(self, x, y)
+  end
+end
+
+function M.wheelmoved(self, x, y)
+  if self.runState == "coins_selecting" then
+    CoinsSelect.wheelmoved(self, x, y)
   end
 end
 
