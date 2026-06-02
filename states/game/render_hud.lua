@@ -126,7 +126,7 @@ function M.draw(self)
   lg.rectangle("line", cx, cy, cw, c2h, 6, 6)
   lg.setFont(F.SMALL)
   lg.setColor(COLOR_CARD_LABEL[1], COLOR_CARD_LABEL[2], COLOR_CARD_LABEL[3])
-  lg.print("MARBLES EARNED", cx + 10, cy + 8)
+  lg.print("CANDY EARNED", cx + 10, cy + 8)
   if self.scoreFlash > 0 then
     local fi = self.scoreFlash / 0.20
     lg.setColor(0.92, 0.70, 0.15, 0.26 * fi)

@@ -110,27 +110,27 @@ local function overlayContent(self)
   if rs == "boss_win" then
     return OVL_TITLE_WIN, "HOUSE CONQUERED!",
       "You beat the boss!",
-      commaNum(self.runMarbles) .. " marbles banked."
+      commaNum(self.runMarbles) .. " candy banked."
   elseif rs == "boss_lose" then
     return OVL_TITLE_LOSE, "THE BOSS WINS",
       "The boss filled the bar first.",
-      "Your run marbles are lost."
+      "Your run candy is lost."
   elseif rs == "boss_prompt" then
     return OVL_TITLE_BOSS, "THE BOSS AWAITS",
       "Challenge the boss to conquer the house —",
-      "or take your " .. commaNum(self.runMarbles) .. " marbles and leave."
+      "or take your " .. commaNum(self.runMarbles) .. " candy and leave."
   elseif rs == "win" then
     return OVL_TITLE_WIN, "YOU WIN THE HOUSE!",
       "All " .. NUM_FLOORS .. " floors cleared!",
-      commaNum(self.runMarbles) .. " marbles banked."
+      commaNum(self.runMarbles) .. " candy banked."
   elseif rs == "lose" then
     return OVL_TITLE_LOSE, "YOU LOSE",
       "Out of coins before the target!",
-      "You earned " .. commaNum(self.runMarbles) .. " marbles."
+      "You earned " .. commaNum(self.runMarbles) .. " candy."
   else -- between
     return OVL_TITLE_NEXT, "FLOOR " .. self.floor .. " CLEAR!",
       "Floor " .. self.floor .. " target reached.",
-      "Total so far: " .. commaNum(self.runMarbles) .. " marbles."
+      "Total so far: " .. commaNum(self.runMarbles) .. " candy."
   end
 end
 

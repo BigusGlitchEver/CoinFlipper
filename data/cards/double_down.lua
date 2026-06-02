@@ -7,7 +7,7 @@ return {
   category = 'scoring_multiplier',
   cost     = 50,
   rarity   = 'common',
-  text     = 'The next flip is worth 2x Marbles.',
+  text     = 'The next flip is worth 2x Candy.',
   cardType = 'bicycle',
   rank     = '7',
   suit     = 'heart',
