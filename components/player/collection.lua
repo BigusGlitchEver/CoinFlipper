@@ -22,43 +22,15 @@ Collection.cards   = nil
 Collection.coins   = nil
 Collection.loadout = nil
 
-local function shuffle(t)
-  for i = #t, 2, -1 do
-    local j = math.random(1, i)
-    t[i], t[j] = t[j], t[i]
-  end
-end
-
--- Grants the starting collection. The GDD calls for "3 random Hearts cards" as
--- Grandma's tutorial gift; the current card set has only one Hearts card, so we
--- grant every Hearts card and top up to 3 with random others. When more Hearts
--- cards are added this naturally becomes "3 random Hearts".
+-- Grants the starting collection. With the current small card set the player
+-- starts owning EVERY defined card, so nothing is mysteriously locked / unclickable
+-- on the run-start card-select screen (the shop still sells duplicates).
+-- TODO: when the card pool grows, narrow this to a starter hand so most cards
+-- are earned from the shop instead of owned up front.
 local function grantStarter()
-  -- Hearts bicycle cards first; top up with any remaining cards (including
-  -- monster cards) until we have 3. This grants every card in the current
-  -- small set so nothing is permanently locked behind the shop at game start.
-  local hearts, others = {}, {}
   for i = 1, #CardData.cards do
-    local def = CardData.cards[i]
-    if def.suit == "heart" then
-      hearts[#hearts + 1] = def.id
-    else
-      others[#others + 1] = def.id
-    end
-  end
-  shuffle(hearts)
-  shuffle(others)
-
-  local granted = 0
-  for i = 1, #hearts do
-    if granted >= 3 then break end
-    Collection.cards[hearts[i]] = (Collection.cards[hearts[i]] or 0) + 1
-    granted = granted + 1
-  end
-  for i = 1, #others do
-    if granted >= 3 then break end
-    Collection.cards[others[i]] = (Collection.cards[others[i]] or 0) + 1
-    granted = granted + 1
+    local id = CardData.cards[i].id
+    Collection.cards[id] = (Collection.cards[id] or 0) + 1
   end
 end
 
