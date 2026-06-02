@@ -24,6 +24,10 @@ Data.cards = {
   require("data.cards.wide_load"),
   require("data.cards.safety_net"),
   require("data.cards.cursed_marble"),
+  require("data.cards.lucky_seven"),
+  require("data.cards.warm_up"),
+  require("data.cards.allowance"),
+  require("data.cards.steady_hand"),
 }
 
 -- O(n) lookup by id. Fine for the card count expected in this game.

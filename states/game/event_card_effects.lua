@@ -1,15 +1,17 @@
 -- states/game/event_card_effects.lua
--- Applies one-time setup and ongoing effects from self.activeEventCard.
+-- Applies setup + ongoing effects for every EVENT card in the active loadout
+-- (Cards.activeDefs entries that carry an .effectTag). Accepted event cards live
+-- in the same loadout as bicycle cards, so their effects re-apply each floor.
 --
 -- Hooks (called by lifecycle / update / flip):
---   apply(self)          -- floor start: reset flags, apply the active event card
+--   applyActive(self)    -- floor start: reset flags, apply every active event card
 --   update(self, dt)     -- per-frame: gremlin nudge, magnet drift, coin rain
---   onFloorComplete(self)-- floor cleared: payout bonuses, clear the card
+--   onFloorComplete(self)-- floor cleared: payout completion bonuses
 --
 -- Effect flags live on the game state `self` so they auto-reset each floor.
 
-local L          = require("states.game.layout")
-local EventCards = require("data.event_cards")
+local L     = require("states.game.layout")
+local Cards = require("states.game.cards")
 
 local lg     = love.graphics    -- only used for debug in the future; safe to localize
 local lmath  = love.math
@@ -82,13 +84,8 @@ local function spawnOneFoodCoin(self)
   end
 end
 
--- ---------- apply (called at floor start, after coins are on the board) ----------
-function M.apply(self)
-  resetFlags(self)
-  if not self.activeEventCard then return end
-  local card = EventCards.byKey(self.activeEventCard)
-  if not card then return end
-
+-- ---------- applyOne: apply a single event card's effect ----------
+local function applyOne(self, card)
   local tag   = card.effectTag
   local param = card.param
 
@@ -175,6 +172,16 @@ function M.apply(self)
   end
 end
 
+-- ---------- applyActive (floor start): reset, then apply every active event card ----------
+function M.applyActive(self)
+  resetFlags(self)
+  local defs = Cards.activeDefs
+  for i = 1, #defs do
+    local def = defs[i]
+    if def and def.effectTag then applyOne(self, def) end
+  end
+end
+
 -- ---------- update (per-frame ongoing effects) ----------
 local GREMLIN_NUDGE = 18
 local MAGNET_SPEED  = 14   -- px/s
@@ -242,7 +249,8 @@ function M.onFloorComplete(self)
     -- No preview — add 2× more floor-marbles (total ×3 vs. without the card).
     self.runMarbles = (self.runMarbles or 0) + (self.floorMarbles or 0) * 2
   end
-  self.activeEventCard = nil
+  -- Event cards now persist in the active loadout, so they are NOT cleared here;
+  -- applyActive re-applies them at the next floor's start.
 end
 
 return M

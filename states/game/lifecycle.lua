@@ -112,8 +112,7 @@ function M._beginFloorAfterCoins(self)
     M.setRunState(self, "boss_fight")
   else
     self.runState = "playing"
-    M.rebuildCardPanel(self)       -- apply bicycle card effects
-    EventCardEffects.apply(self)   -- apply the accepted event card (if any)
+    M.rebuildCardPanel(self)       -- rebuild sidebar + apply all active card effects
     lm.setVisible(false)
   end
 end
@@ -222,7 +221,16 @@ function M.rebuildCardPanel(self)
   local defs = Cards.activeDefs
   for i = 1, #defs do
     local def = defs[i]
-    if def then
+    if def and def.effectTag then
+      -- Accepted event card (boost/gamble/chaos/curse).
+      panel:addCard({
+        cardType    = "event",
+        eventType   = def.type,
+        name        = def.name,
+        description = def.description,
+      })
+    elseif def then
+      -- Bicycle / monster loadout card.
       panel:addCard({
         cardType    = def.cardType or "bicycle",
         rank        = def.rank,
@@ -232,7 +240,8 @@ function M.rebuildCardPanel(self)
       })
     end
   end
-  CardEffects.apply(self)
+  CardEffects.apply(self)           -- bicycle onApply effects
+  EventCardEffects.applyActive(self)  -- event-card effectTag effects
 end
 
 function M.enter(self, houseName)

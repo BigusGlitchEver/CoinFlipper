@@ -50,8 +50,17 @@ function Card:new(data)
   self.name        = data.name
   self.description = data.description
   self.cardType    = data.cardType or "bicycle"
+  self.eventType   = data.eventType            -- boost|gamble|chaos|curse (event cards)
   self.width       = data.width or 200   -- set by the owning CardPanel
 end
+
+-- Event-card left-box colors, by type.
+local EVENT_COL = {
+  boost  = rgb(0x3a, 0x7a, 0x3a),
+  gamble = rgb(0x9a, 0x7a, 0x10),
+  chaos  = rgb(0x6a, 0x2a, 0x8a),
+  curse  = rgb(0x7a, 0x1a, 0x1a),
+}
 
 function Card:getHeight() return ROW_H end
 
@@ -120,9 +129,11 @@ end
 function Card:draw(x, y)
   ensureFonts()
   local w = self.width
+  local isEvent = self.cardType == "event"
   local isMon = self.cardType == "monster"
+  local evCol = isEvent and (EVENT_COL[self.eventType] or BIKE_BORDER) or nil
   local body   = isMon and MON_BG     or BIKE_BG
-  local border = isMon and MON_BORDER or BIKE_BORDER
+  local border = isEvent and evCol or (isMon and MON_BORDER or BIKE_BORDER)
   local iconbg = isMon and MON_ICONBG or BIKE_ICONBG
 
   -- card body + border
@@ -132,14 +143,20 @@ function Card:draw(x, y)
   lg.setLineWidth(2)
   lg.rectangle("line", x, y, w, ROW_H, 6, 6)
 
-  -- left icon box
-  lg.setColor(iconbg)
+  -- left icon box (event cards fill it with their type color)
+  lg.setColor(isEvent and evCol or iconbg)
   lg.rectangle("fill", x + 2, y + 2, ICON_W, ROW_H - 4, 5, 5)
 
   local iconCX = x + 2 + ICON_W * 0.5
   local iconCY = y + ROW_H * 0.5
 
-  if isMon then
+  if isEvent then
+    -- Event-type label, white on the colored box (e.g. "BOOST").
+    lg.setColor(1, 1, 1)
+    lg.setFont(F_DESC)
+    local et = string.upper(self.eventType or "EVENT")
+    lg.print(et, iconCX - F_DESC:getWidth(et) * 0.5, iconCY - F_DESC:getHeight() * 0.5)
+  elseif isMon then
     drawSlime(iconCX, iconCY, 16)
   else
     -- rank number (top) + suit symbol (below)

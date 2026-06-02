@@ -71,6 +71,25 @@ local function buildRevealedButtons()
   }
 end
 
+-- Swap-phase buttons: one clickable row per current active card, plus a
+-- "KEEP CURRENT" button (continue without adding the new card). Geometry is
+-- shared with render.lua so the rows and their hit-boxes line up.
+local function buildSwapButtons(n)
+  local b = {}
+  local rowX, rowW = Render.PX + 20, Render.PW - 40
+  for i = 1, n do
+    b[i] = { id = "swap" .. i, slot = i, x = rowX,
+             y = Render.SWAP_TOP + (i - 1) * (Render.SWAP_ROW_H + Render.SWAP_GAP),
+             w = rowW, h = Render.SWAP_ROW_H }
+  end
+  local kw, kh = 200, 34
+  b[n + 1] = { id = "keep", label = "KEEP CURRENT", style = "muted",
+               x = Render.PX + floor((Render.PW - kw) * 0.5),
+               y = Render.SWAP_TOP + n * (Render.SWAP_ROW_H + Render.SWAP_GAP) + 8,
+               w = kw, h = kh }
+  return b
+end
+
 function Offer:enter(prev, context)
   self.ctx  = context or {}
   local fnum = self.ctx.floor or 1
@@ -154,6 +173,21 @@ function Offer:mousepressed(x, y, button)
   end
 end
 
+-- Adds the revealed card to the active loadout (replacing slot `replaceIdx` if
+-- given), logs it, and continues the floor transition.
+function Offer:_accept(replaceIdx)
+  local Cards = require("states.game.cards")
+  if replaceIdx then
+    Cards.replaceAt(replaceIdx, self.card)
+  else
+    Cards.addEvent(self.card)
+  end
+  storeActiveEventCard(self.card and self.card.key or nil)
+  print("[EventCard] Accepted:", self.card and self.card.name,
+        "|", self.card and self.card.effectTag)
+  if self.ctx.onTakeIt then self.ctx.onTakeIt() end
+end
+
 function Offer:_activate(id)
   local ctx = self.ctx
   if id == "peek" then
@@ -163,10 +197,22 @@ function Offer:_activate(id)
     self.hoverIdx    = nil
     self.buttons     = {}
   elseif id == "take" then
-    -- Post-reveal confirm.
-    storeActiveEventCard(self.card and self.card.key or nil)
-    print("[EventCard] Accepted:", self.card and self.card.name,
-          "|", self.card and self.card.effectTag)
+    -- Post-reveal confirm. If the loadout is full (3), go to the swap step so
+    -- the player chooses which card to replace; otherwise just add it.
+    local Cards = require("states.game.cards")
+    if Cards.count() < 3 then
+      self:_accept(nil)
+    else
+      self.phase     = "swap"
+      self.hoverIdx  = nil
+      self.swapCards = Cards.activeDefs   -- the 3 current active cards (live ref)
+      self.buttons   = buildSwapButtons(3)
+    end
+  elseif id == "swap1" or id == "swap2" or id == "swap3" then
+    self:_accept(tonumber(id:sub(5)))     -- replace that slot with the new card
+  elseif id == "keep" then
+    -- Saw the card, decided not to add it. Continue without changing the loadout.
+    print("[EventCard] Kept current cards")
     if ctx.onTakeIt then ctx.onTakeIt() end
   elseif id == "shop" then
     storeActiveEventCard(nil)

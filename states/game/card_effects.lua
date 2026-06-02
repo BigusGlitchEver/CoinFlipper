@@ -14,6 +14,7 @@ function M.apply(self)
   self.doubleNextFlip   = false
   self.safetyNetCharges = 0
   self.cursedChainMult  = 1
+  self.cardScoreMult    = 1   -- Lucky Seven (and any future flat score boosts)
 
   local ids  = Cards.activeIds
   local defs = Cards.activeDefs

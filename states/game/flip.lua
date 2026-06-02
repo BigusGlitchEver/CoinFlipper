@@ -180,7 +180,8 @@ local function resolveFlip(self, coin, landingX, landingY, depth)
        landingY >= z.y - cr and landingY <= z.y + z.h + cr then
       -- Chain Breaker: 5× base score but multiplier capped. Apply bonus before cap.
       local chainCapBonus = self.ecChainCapBonus and 5 or 1
-      local gain = max(1, floor(z.points * tierMult * self.multiplier * chainMult * scoreMult * chainCapBonus))
+      local cardMult      = self.cardScoreMult or 1   -- Lucky Seven etc.
+      local gain = max(1, floor(z.points * tierMult * self.multiplier * chainMult * scoreMult * chainCapBonus * cardMult))
       -- Double Down: consumed on the first scoring hit this floor.
       if self.doubleNextFlip then
         gain = gain * 2

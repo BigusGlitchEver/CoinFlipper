@@ -22,6 +22,11 @@ local CCX = PX + floor((PW - CW) * 0.5)  -- card left when scale == 1
 local CY  = PY + 56
 M.CX, M.CY, M.CW, M.CH = CCX, CY, CW, CH
 
+-- Swap-phase row geometry (shared with card_offer.buildSwapButtons).
+M.SWAP_TOP   = PY + 92
+M.SWAP_ROW_H = 50
+M.SWAP_GAP   = 8
+
 -- ---------- Palette ----------
 local function rgb(r, g, b) return { r/255, g/255, b/255 } end
 local PANEL_BG  = rgb(0xF5, 0xE6, 0xC8)
@@ -146,6 +151,48 @@ local function drawButton(b, hovered, fonts, a)
   lg.print(b.label, b.x + floor((b.w - tw) * 0.5), b.y + floor((b.h - th) * 0.5))
 end
 
+-- ---------- Swap phase ----------
+local function drawSwapRow(b, def, hovered, fonts, a)
+  col(WHITE, a)
+  lg.rectangle("fill", b.x, b.y, b.w, b.h, 6, 6)
+  if hovered then col(HILITE, a) else lg.setColor(INK[1], INK[2], INK[3], 0.5 * a) end
+  lg.setLineWidth(hovered and 3 or 1.5)
+  lg.rectangle("line", b.x, b.y, b.w, b.h, 6, 6)
+  local name = def and def.name or "?"
+  local desc = def and (def.text or def.description) or ""
+  lg.setFont(fonts.name); col(INK, a)
+  lg.print(name, b.x + 10, b.y + 6)
+  lg.setFont(fonts.desc); lg.setColor(INK[1], INK[2], INK[3], 0.7 * a)
+  lg.printf(desc, b.x + 10, b.y + 26, b.w - 20, "left")
+end
+
+local function drawSwapPhase(self, a)
+  local fonts = self.fonts
+  lg.setFont(fonts.comment); col(INK, a)
+  lg.printf("REPLACE A CARD?", PX + 20, PY + 12, PW - 40, "center")
+
+  -- New card being swapped in (name in its type color).
+  local card = self.card
+  local tc   = TYPE_COLOR[card and card.type] or INK
+  lg.setFont(fonts.type)
+  lg.setColor(tc[1], tc[2], tc[3], a)
+  lg.printf("SWAP IN: " .. string.upper(card and card.name or "?")
+            .. "  (" .. string.upper(card and card.type or "") .. ")",
+            PX + 20, PY + 40, PW - 40, "center")
+  lg.setFont(fonts.flavor); lg.setColor(INK[1], INK[2], INK[3], 0.6 * a)
+  lg.printf("tap a card to replace it, or keep your current three",
+            PX + 20, PY + 58, PW - 40, "center")
+
+  for i = 1, #self.buttons do
+    local b = self.buttons[i]
+    if b.slot then
+      drawSwapRow(b, self.swapCards and self.swapCards[b.slot], self.hoverIdx == i, fonts, a)
+    else
+      drawButton(b, self.hoverIdx == i, fonts, a)   -- KEEP CURRENT
+    end
+  end
+end
+
 -- ---------- Entry point ----------
 function M.draw(self)
   local a     = self.fade or 1
@@ -160,6 +207,13 @@ function M.draw(self)
   col(INK, a)
   lg.setLineWidth(3)
   lg.rectangle("line", PX, PY, PW, PH, 8, 8)
+
+  -- Swap phase has its own layout (current cards + new card).
+  if phase == "swap" then
+    drawSwapPhase(self, a)
+    lg.setColor(1, 1, 1, 1)
+    return
+  end
 
   -- Nerdy Kid label + comment.
   lg.setFont(fonts.label)

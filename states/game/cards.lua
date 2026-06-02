@@ -34,4 +34,27 @@ function Cards.setActive(selectedIds)
   return ids
 end
 
+-- ---------- Mixed loadout (bicycle cards + accepted event cards) ----------
+-- Event cards (data/event_cards) get added to the same active loadout the
+-- player picks at house start, so they appear in the ACTIVE CARDS sidebar and
+-- their effects apply each floor. An event def is distinguished by .effectTag
+-- (and uses .key instead of .id).
+
+function Cards.count() return #Cards.activeDefs end
+
+-- Appends an event-card def to the active loadout.
+function Cards.addEvent(def)
+  if not def then return end
+  local n = #Cards.activeDefs + 1
+  Cards.activeDefs[n] = def
+  Cards.activeIds[n]  = def.key or def.id
+end
+
+-- Replaces the active card in slot i with def (used by the offer's swap step).
+function Cards.replaceAt(i, def)
+  if not def or not Cards.activeDefs[i] then return end
+  Cards.activeDefs[i] = def
+  Cards.activeIds[i]  = def.key or def.id
+end
+
 return Cards
