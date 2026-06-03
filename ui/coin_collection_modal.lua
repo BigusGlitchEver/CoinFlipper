@@ -5,18 +5,19 @@
 -- reused later as a pre-run loadout screen inside buildings.
 --
 -- NOTE: this is distinct from ui/coin_collection.lua, which is the in-run coin
--- POUCH (a 5-slot selection tray used by coins_select). This modal is a
--- view-only grid of every collectible coin with its owned count.
+-- POUCH (a 5-slot selection tray used by coins_select). This modal is the
+-- READ-ONLY sibling: it shows every collectible coin grouped by type with each
+-- owned coin's wear, but has no selection — display only. Both screens share the
+-- grouped-row look + hover behaviour via ui/coin_group_view.lua.
 
-local Object      = require("lib.classic")
-local PlayerCoins = require("data.player_coins")
-local HouseCoins  = require("data.house_coins")
-local Inventory   = require("components.coins.inventory")
+local Object        = require("lib.classic")
+local PlayerCoins   = require("data.player_coins")
+local HouseCoins    = require("data.house_coins")
+local Inventory     = require("components.coins.inventory")
+local CoinGroupView = require("ui.coin_group_view")
 
 local lg    = love.graphics
 local floor = math.floor
-local max   = math.max
-local min   = math.min
 
 local CoinCollectionModal = Object:extend()
 
@@ -26,26 +27,39 @@ local function rgb(r, g, b) return { r/255, g/255, b/255 } end
 local PANEL_BG = rgb(0xF5, 0xE6, 0xC8)
 local INK      = rgb(0x2A, 0x1A, 0x0A)
 local GREEN    = rgb(0x5A, 0x9E, 0x3A)
-local LABEL    = rgb(0x5A, 0x48, 0x30)
 
 local PW, PH   = 560, 400
 local PX, PY   = floor((SCREEN_W - PW) / 2), floor((SCREEN_H - PH) / 2)
-local COLS     = 4
-local SLOT     = 100
-local SLOT_GAP = 14
-local TITLE_H  = 50
+local PAD      = 22
+local TITLE_H  = 64   -- title band + the hover flavor line beneath it
 local FOOTER_H = 56   -- reserved at the bottom for the CONFIRM button
+
+-- Builds one display group per collectible coin (player coins + conquerable
+-- house coins), reading each coin's per-instance wear from the inventory.
+local function buildGroups()
+  local defs = {}
+  for i = 1, #PlayerCoins.coins do defs[#defs + 1] = PlayerCoins.coins[i] end
+  for i = 1, #HouseCoins.coins  do defs[#defs + 1] = HouseCoins.coins[i]  end
+  local groups = {}
+  for i = 1, #defs do
+    local def = defs[i]
+    groups[i] = {
+      name       = def.name,
+      breakPoint = def.breakPoint,
+      color      = def.color,
+      id         = def.id,
+      coins      = CoinGroupView.buildCoins(def.breakPoint, Inventory.wearList(def.id)),
+    }
+  end
+  return groups
+end
 
 function CoinCollectionModal:new(opts)
   opts = opts or {}
   self.opened    = false
-  self.scroll    = 0
   self.onConfirm = opts.onConfirm
-
-  -- Collectible coins = player coins + the conquerable house coins.
-  self.coins = {}
-  for i = 1, #PlayerCoins.coins do self.coins[#self.coins + 1] = PlayerCoins.coins[i] end
-  for i = 1, #HouseCoins.coins  do self.coins[#self.coins + 1] = HouseCoins.coins[i]  end
+  self.view      = CoinGroupView()
+  self.groups    = buildGroups()
 
   -- Close button (top-right corner of the panel).
   self.closeSize = 24
@@ -60,39 +74,41 @@ function CoinCollectionModal:new(opts)
   if not self.fonts then
     self.fonts = {
       title = lg.newFont(22),
-      name  = lg.newFont(10),
-      badge = lg.newFont(11),
       btn   = lg.newFont(14),
     }
   end
 end
 
-function CoinCollectionModal:open()  self.opened = true; self.scroll = 0 end
+function CoinCollectionModal:open()
+  self.opened = true
+  self.groups = buildGroups()   -- refresh counts (boss grants, shop buys)
+  self.view:reset()
+end
 function CoinCollectionModal:close() self.opened = false end
 function CoinCollectionModal:isOpen() return self.opened end
 function CoinCollectionModal:update(dt) end
 
--- Grid metrics shared by draw + scroll clamp.
-function CoinCollectionModal:_gridArea()
-  local gx = PX + floor((PW - (COLS * SLOT + (COLS - 1) * SLOT_GAP)) / 2)
-  local gy = PY + TITLE_H
-  local gh = PH - TITLE_H - FOOTER_H
-  return gx, gy, gh
-end
-
-function CoinCollectionModal:_contentH()
-  local rows = math.ceil(#self.coins / COLS)
-  return rows * (SLOT + SLOT_GAP)
-end
-
-function CoinCollectionModal:_maxScroll()
-  local _, _, gh = self:_gridArea()
-  return max(0, self:_contentH() - gh)
+-- The scrollable group area + the flavor line position above it.
+function CoinCollectionModal:_groupArea()
+  return {
+    x       = PX + PAD,
+    y       = PY + TITLE_H,
+    w       = PW - PAD * 2,
+    h       = PH - TITLE_H - FOOTER_H,
+    flavorX = PX,
+    flavorY = PY + 40,
+    flavorW = PW,
+  }
 end
 
 function CoinCollectionModal:wheelmoved(x, y)
   if not self.opened then return end
-  self.scroll = max(0, min(self:_maxScroll(), self.scroll - y * 30))
+  self.view:wheelmoved(y)
+end
+
+function CoinCollectionModal:mousemoved(x, y)
+  if not self.opened then return end
+  self.view:mousemoved(x, y)
 end
 
 function CoinCollectionModal:draw()
@@ -116,41 +132,8 @@ function CoinCollectionModal:draw()
   lg.line(self.closeX, self.closeY, self.closeX + cs, self.closeY + cs)
   lg.line(self.closeX + cs, self.closeY, self.closeX, self.closeY + cs)
 
-  -- Coin grid (clipped + scrolled).
-  local gx, gy, gh = self:_gridArea()
-  lg.setScissor(PX, gy, PW, gh)
-  for i = 1, #self.coins do
-    local def = self.coins[i]
-    local col = (i - 1) % COLS
-    local row = floor((i - 1) / COLS)
-    local sx  = gx + col * (SLOT + SLOT_GAP)
-    local sy  = gy + row * (SLOT + SLOT_GAP) - self.scroll
-
-    -- Slot card.
-    lg.setColor(1, 1, 1, 0.55)
-    lg.rectangle("fill", sx, sy, SLOT, SLOT, 8, 8)
-    lg.setColor(INK[1], INK[2], INK[3], 0.45); lg.setLineWidth(1.5)
-    lg.rectangle("line", sx, sy, SLOT, SLOT, 8, 8)
-
-    -- Coin disc (placeholder for sprite).
-    local cc  = def.color or { 0.8, 0.8, 0.8 }
-    local ccx = sx + SLOT * 0.5
-    local ccy = sy + 34
-    lg.setColor(cc[1], cc[2], cc[3]); lg.circle("fill", ccx, ccy, 22)
-    lg.setColor(cc[1] * 0.55, cc[2] * 0.55, cc[3] * 0.55); lg.setLineWidth(2)
-    lg.circle("line", ccx, ccy, 22)
-    lg.setColor(1, 1, 1, 0.30); lg.circle("fill", ccx - 7, ccy - 7, 7)
-
-    -- Name.
-    lg.setFont(self.fonts.name); lg.setColor(LABEL)
-    lg.printf(def.name or "?", sx + 2, sy + SLOT - 26, SLOT - 4, "center")
-
-    -- Count badge (top-right).
-    lg.setFont(self.fonts.badge); lg.setColor(INK)
-    local badge = "x" .. Inventory.count(def.id)
-    lg.print(badge, sx + SLOT - self.fonts.badge:getWidth(badge) - 6, sy + 5)
-  end
-  lg.setScissor()
+  -- Grouped coin rows + hover (read-only; no selection).
+  self.view:draw(self.groups, self:_groupArea())
 
   -- Confirm button.
   lg.setColor(GREEN)
@@ -165,7 +148,8 @@ function CoinCollectionModal:draw()
   lg.setColor(1, 1, 1, 1)
 end
 
--- Returns true if the click was consumed (always true while open).
+-- Returns true if the click was consumed (always true while open). Read-only:
+-- only the Close X and Confirm button respond — coins are not selectable here.
 function CoinCollectionModal:mousepressed(x, y)
   if not self.opened then return false end
   local cs = self.closeSize

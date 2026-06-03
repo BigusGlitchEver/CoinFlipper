@@ -28,6 +28,24 @@ Data.cards = {
   require("data.cards.warm_up"),
   require("data.cards.allowance"),
   require("data.cards.steady_hand"),
+  -- zone_manipulation
+  require("data.cards.dead_eye"),
+  require("data.cards.bonus_zone"),
+  -- chain_bonus
+  require("data.cards.on_a_roll"),
+  require("data.cards.snowball"),
+  -- safety
+  require("data.cards.bubble_wrap"),
+  -- curse
+  require("data.cards.glass_cannon"),
+  -- passive
+  require("data.cards.compound_interest"),
+  -- economy
+  require("data.cards.tax_man"),
+  -- flip_behavior
+  require("data.cards.clutch"),
+  -- scoring_multiplier
+  require("data.cards.pressure_cooker"),
 }
 
 -- O(n) lookup by id. Fine for the card count expected in this game.

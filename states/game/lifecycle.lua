@@ -174,6 +174,10 @@ end
 function M.enterBossFight(self)
   M.loadFloorBoard(self)
   self.coins      = Spawn.scatterBoard()
+  -- The boss brings its own coins to the board (black/white, boss-only). They
+  -- sit alongside the player's food/board coins from frame one; update.lua tops
+  -- them up whenever the boss runs out.
+  Spawn.scatterBossCoins(self.coins, C.BOSS_COIN_COUNT)
   self.multiplier = 1
   self.hotStreak  = 0
   self.bonusReady = false

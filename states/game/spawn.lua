@@ -1,8 +1,10 @@
 -- states/game/spawn.lua
--- Coin scatter + replenish. Places food-coin tokens in the start strip and
--- tops the board up each frame when the live count drops too low.
+-- Coin scatter + spawn. Places the opening food-coin tokens in the start strip
+-- at floor start, scatters conquered-house coins, spawns the player's picked
+-- coins, and pops chain/marble-burst coins. The board is NEVER topped up out of
+-- nowhere — coins only ever increase through natural play (chain splits,
+-- player-coin breaks, the marble event).
 
-local C          = require("states.game.config")
 local L          = require("states.game.layout")
 local Coin       = require("entities.coin")
 local PlayerCoin = require("entities.player_coin")
@@ -18,9 +20,6 @@ local sin     = math.sin
 local sqrt    = math.sqrt
 local pi      = math.pi
 local lrandom = love.math.random
-
-local MIN_BOARD_COINS    = C.MIN_BOARD_COINS
-local TARGET_BOARD_COINS = C.TARGET_BOARD_COINS
 
 local M = {}
 
@@ -165,59 +164,6 @@ function M.scatterHouseCoins(coins)
   end
 end
 
--- Called every update frame. Adds random food-coin tokens when the resting
--- count is below MIN_BOARD_COINS, placed anywhere in the start strip.
-function M.replenishCoins(self)
-  -- Count only LIVE, clickable coins (not flipping, not retired). Used coins
-  -- stay on the board where they landed (they remain visible in the goal
-  -- area), but they don't block fresh coins from spawning in the start strip.
-  local resting = 0
-  for i = 1, #self.coins do
-    local c = self.coins[i]
-    -- Only food coins count toward the board minimum. Player coins (isPlayerCoin)
-    -- and broken coins are excluded so food coins replenish independently of
-    -- however many player coins the player brought onto the board.
-    if not c.flipping and not c.used and not c.broken and not c.isPlayerCoin then
-      resting = resting + 1
-    end
-  end
-  if resting >= MIN_BOARD_COINS then return end
-  local toastR = floor(L.coinR * 1.15)
-  local eggR   = L.coinR
-  local skullR = floor(L.coinR * 0.65)
-  local pool = {
-    { radius = toastR, itemType = "toast", item = Items.byId("toast") },
-    { radius = eggR,   itemType = "egg",   item = Items.byId("egg")   },
-    { radius = skullR, itemType = "skull", item = Items.byId("skull") },
-  }
-  local toAdd       = TARGET_BOARD_COINS - resting
-  local maxAttempts = 60
-  for n = 1, toAdd do
-    local spec = pool[love.math.random(#pool)]
-    local cr   = spec.radius
-    for attempt = 1, maxAttempts do
-      -- Same rules as scatterBoard: spawn circle (if any) or whole interior,
-      -- never inside a point zone.
-      local x, y = randStartPoint(cr)
-      local ok = not inAnyZone(x, y, cr)
-      if ok then
-        for j = 1, #self.coins do
-          local c = self.coins[j]
-          local dx, dy = x - c.x, y - c.y
-          local sep = cr + c.radius + 14
-          if (dx * dx + dy * dy) < (sep * sep) then ok = false; break end
-        end
-      end
-      if ok then
-        local c = Coin(x, y, cr)
-        c.itemType = spec.itemType
-        self.coins[#self.coins + 1] = c
-        break
-      end
-    end
-  end
-end
-
 -- Spawns one Coin entity per coin in self.selectedPlayerCoins onto the board,
 -- scattered in the same zone as food coins. Player coins are regular Coin
 -- entities with isPlayerCoin = true so replenish ignores them; breakPoint and
@@ -247,11 +193,57 @@ function M.spawnPlayerCoins(self)
         -- PlayerCoin extends Coin: inherits all flight physics and adds the
         -- degradation tracker, crack visual, and broken-halves rendering.
         local c = PlayerCoin(def, x, y, cr)
+        -- Carry the coin's IDENTITY + prior wear onto the board. The coin is NOT
+        -- spent here — it stays in the inventory and its wear is written back
+        -- live as it scores (states/game/flip.lua), so the same coin returns to
+        -- the collection afterward, more worn (or removed if it breaks).
+        c.invId = slot.iid
+        local w = slot.wear or 0
+        if c.tracker and w > 0 then
+          c.tracker.wear  = w
+          -- calls == wear keeps it >= 1 once used, so the first-flip grace never
+          -- re-applies to a coin that has already been flipped.
+          c.tracker.calls = w
+        end
+        c.scoringFlips = w
         self.coins[#self.coins + 1] = c
         break
       end
     end
   end
+end
+
+-- Scatters n boss-owned coins onto the board (plain Coin entities tagged
+-- isBossCoin). These are the ONLY coins the boss is allowed to flip; the player
+-- can never click them, and a player coin that lands touching one is fully
+-- degraded (see flip.lua). They're plain "basic" coins mechanically — the
+-- isBossCoin flag only changes ownership + the black/white render. Appends into
+-- the given coins array, avoiding overlap with whatever is already there.
+function M.scatterBossCoins(coins, n)
+  local cr          = L.coinR
+  local maxAttempts = 60
+  for _ = 1, n do
+    for attempt = 1, maxAttempts do
+      local x, y = randStartPoint(cr)
+      local ok = not inAnyZone(x, y, cr)
+      if ok then
+        for j = 1, #coins do
+          local c = coins[j]
+          local dx, dy = x - c.x, y - c.y
+          local sep = cr + c.radius + 12
+          if (dx * dx + dy * dy) < (sep * sep) then ok = false; break end
+        end
+      end
+      if ok then
+        local c      = Coin(x, y, cr)
+        c.isBossCoin = true
+        c.itemType   = "boss_coin"   -- distinct key; no sprite/icon
+        coins[#coins + 1] = c
+        break
+      end
+    end
+  end
+  return coins
 end
 
 -- Module-level buffer so spawnCoinsAt never allocates inside its loop.

@@ -34,6 +34,7 @@ local SOURCES = {
   "states/game.lua",
   "components/buildings/manager.lua",
   "components/marbles/bank.lua",
+  "components/coins/production.lua",
   "data/buildings.lua",
   "data/cards.lua",
   "data/board_coins.lua",
@@ -48,6 +49,8 @@ local SOURCES = {
   "states/game/input.lua",
   "states/game/coins_select.lua",
   "ui/coin_collection.lua",
+  "ui/coin_collection_modal.lua",
+  "ui/coin_group_view.lua",
   "data/player_coins/coin_degradation.lua",
   "data/player_coins/basic_coin.lua",
   "data/player_coins/split_coin.lua",
@@ -838,6 +841,7 @@ function M.run()
   Game.runState = "boss_fight"
   Boss.onFightStart(Game)
   local victim = require("entities.coin")(Game._L.boardX + 30, Game._L.boardY + 30, 14)
+  victim.isBossCoin = true                    -- the boss only flips its OWN coins
   Game.coins = { victim }
   Boss.update(Game, 3.0)                      -- fire the first interval
   check(c, "boss flip launches a live coin",            victim.flipping)
@@ -875,6 +879,118 @@ function M.run()
   check(c, "boss prompt CHALLENGE -> boss_fight", Game.runState == "boss_fight")
   check(c, "boss fight: player base captured from run", Game.bossPlayerBase == 777)
   check(c, "boss fight: board scattered",               #Game.coins >= 1)
+
+  -- ---------- (Boss-owned coins) ----------
+  print("\n[boss-coins] Boss flips only its own coins; player can't touch them:")
+  local Spawn    = require("states.game.spawn")
+  local PCoinB   = require("entities.player_coin")
+  local BasicDef = require("data.player_coins.basic_coin")
+
+  -- scatterBossCoins tags every coin it places as a boss coin.
+  Game:enter(nil, "Grandma")
+  local bossPool = {}
+  Spawn.scatterBossCoins(bossPool, 4)
+  local allBossFlagged = #bossPool >= 1
+  for i = 1, #bossPool do if not bossPool[i].isBossCoin then allBossFlagged = false end end
+  check(c, "scatterBossCoins places boss-flagged coins",
+    allBossFlagged, "n=" .. #bossPool)
+
+  -- The boss flips ITS coin and leaves the food coin alone.
+  Game:enter(nil, "Grandma")
+  Game.runState = "boss_fight"
+  Boss.onFightStart(Game)
+  local foodC2 = require("entities.coin")(Game._L.boardX + 40, Game._L.boardY + 40, 14)
+  local bossC2 = require("entities.coin")(Game._L.boardX + 90, Game._L.boardY + 90, 14)
+  bossC2.isBossCoin = true
+  Game.coins = { foodC2, bossC2 }
+  Boss.update(Game, 3.0)
+  check(c, "boss flips its own coin, not the food coin",
+    bossC2.flipping and not foodC2.flipping)
+
+  -- The player's tool can never engage a boss coin (same geometry as the
+  -- broken-coin skip test: dist 40 < toolR+radius, so it WOULD engage if live).
+  local bossUnderTool = require("entities.coin")(400, 360, 24)
+  bossUnderTool.isBossCoin = true
+  local scratchBoss = {}
+  for i = 1, 6 do scratchBoss[i] = { contactX = 0, contactY = 0, coin = nil } end
+  check(c, "findPressedCoin skips boss coins",
+    Game._findPressedCoin({ bossUnderTool }, 400, 400, 36, scratchBoss) == 0)
+
+  -- Chain reactions never activate a boss coin.
+  Game:enter(nil, "Grandma")
+  local chainLand = require("entities.coin")(400, 400, 14)
+  local bossChainTgt = require("entities.coin")(400, 405, 24)
+  bossChainTgt.isBossCoin = true
+  Game.coins = { bossChainTgt }
+  Game._tryChainFlip(Game, chainLand, 400, 400, 1)
+  check(c, "tryChainFlip does not activate boss coins", bossChainTgt.flipping == false)
+
+  -- A player coin that LANDS touching a boss coin is fully degraded (broken).
+  -- Fire it, read its landing, drop a boss coin exactly there, then let it land.
+  Game:enter(nil, "Grandma")
+  Game.runState = "boss_fight"
+  local touchPc = PCoinB(BasicDef, Game._L.boardX + 120, Game._L.boardY + 120, 24)
+  Game.coins = {}
+  Game._fireFlip(Game, touchPc, touchPc.x - touchPc.radius, touchPc.y, 0)  -- launch → sets landing
+  local bossAtLanding = require("entities.coin")(touchPc.targetX, touchPc.targetY, 24)
+  bossAtLanding.isBossCoin = true
+  Game.coins = { bossAtLanding }
+  for i = 1, 40 do touchPc:update(0.05) end
+  check(c, "player coin landing on a boss coin is fully degraded",
+    touchPc.broken == true)
+  -- Control: the same flip with NO boss coin at the landing leaves a basic coin
+  -- intact (basic never breaks on its own).
+  Game:enter(nil, "Grandma")
+  Game.runState = "boss_fight"
+  local safePc = PCoinB(BasicDef, Game._L.boardX + 120, Game._L.boardY + 120, 24)
+  Game.coins = {}
+  Game._fireFlip(Game, safePc, safePc.x - safePc.radius, safePc.y, 0)
+  for i = 1, 40 do safePc:update(0.05) end
+  check(c, "player coin not touching a boss coin survives", safePc.broken == false)
+
+
+  -- Winning by clearing the boss supply: if the player has more points and the
+  -- boss has no coins left (and none in flight), the fight resolves as a win.
+  do
+    Game:enter(nil, "Grandma")
+    Game.runState = "boss_fight"
+    Boss.onFightStart(Game)
+    -- Give player a score lead.
+    Game.runMarbles     = Game.bossPlayerBase + 5000
+    Game.bossMarbles    = 100
+    -- Wipe every boss coin so the boss is out of stock.
+    for i = 1, #Game.coins do
+      local cc = Game.coins[i]
+      if cc.isBossCoin then cc.used = true end
+    end
+    Game:update(0.016)
+    check(c, "player wins when boss supply wiped and player leads", Game.runState == "boss_win")
+  end
+
+  -- If the boss leads when its coins run out, the fight continues (restock).
+  do
+    Game:enter(nil, "Grandma")
+    Game.runState = "boss_fight"
+    Boss.onFightStart(Game)
+    -- Boss leads.
+    Game.runMarbles  = Game.bossPlayerBase + 100
+    Game.bossMarbles = 5000
+    local countBefore = 0
+    for i = 1, #Game.coins do if Game.coins[i].isBossCoin then countBefore = countBefore + 1 end end
+    -- Wipe boss coins.
+    for i = 1, #Game.coins do
+      local cc = Game.coins[i]
+      if cc.isBossCoin then cc.used = true end
+    end
+    Game:update(0.016)
+    local countAfter = 0
+    for i = 1, #Game.coins do
+      if Game.coins[i].isBossCoin and not Game.coins[i].used then countAfter = countAfter + 1 end
+    end
+    check(c, "boss restocks when it leads and runs out",
+      Game.runState == "boss_fight" and countAfter > 0,
+      "state=" .. Game.runState .. " newCoins=" .. countAfter)
+  end
 
   -- ---------- (Player-coin degradation + broken state) ----------
   print("\n[coins] Player-coin degradation trackers + broken state:")
@@ -969,21 +1085,6 @@ function M.run()
   Game.coins = { brokenTgt }
   Game._tryChainFlip(Game, landing, 400, 400, 1)
   check(c, "tryChainFlip does not activate broken coins", brokenTgt.flipping == false)
-
-  -- Replenish ignores broken coins when counting: a board of only broken coins
-  -- counts as empty, so replenish tops it back up above the broken debris.
-  Game:enter(nil, "Grandma")
-  for i = 1, #Game.coins do Game.coins[i] = PlayerCoin(Sticky, 300, 300, 24); Game.coins[i].broken = true end
-  local Spawn  = require("states.game.spawn")
-  local Config = require("states.game.config")
-  Spawn.replenishCoins(Game)
-  local liveAfter = 0
-  for i = 1, #Game.coins do
-    local cc = Game.coins[i]
-    if not cc.broken and not cc.flipping and not cc.used then liveAfter = liveAfter + 1 end
-  end
-  check(c, "replenish ignores broken coins (board refilled past debris)",
-    liveAfter >= Config.MIN_BOARD_COINS, "liveAfter=" .. liveAfter)
 
   -- Player-coin registry: aggregates all 7 player coins and looks them up by id
   -- (the data hook the loadout / picking UI will read from).
@@ -1135,27 +1236,6 @@ function M.run()
   check(c, "scoringFlips starts at 0",            pc1 ~= nil and pc1.scoringFlips == 0)
   check(c, "player coin is a live, flippable coin",
     pc1 ~= nil and pc1.used == false and pc1.flipping == false)
-
-  -- replenish should NOT count player coins toward the food minimum.
-  -- Use 2 player coins (not 6) so the board isn't too crowded to place food.
-  Game:enter(nil, "Grandma")
-  Game.selectedPlayerCoins = { { def = basicDef }, { def = glassDef } }
-  Spawn.spawnPlayerCoins(Game)
-  -- Mark all food coins as used so the food-resting count is 0.
-  for i = 1, #Game.coins do
-    if not Game.coins[i].isPlayerCoin then Game.coins[i].used = true end
-  end
-  -- replenish: food resting == 0 → at least one new food coin should appear.
-  Spawn.replenishCoins(Game)
-  local newFood = 0
-  for i = 1, #Game.coins do
-    local cc = Game.coins[i]
-    if not cc.isPlayerCoin and not cc.used and not cc.flipping then
-      newFood = newFood + 1
-    end
-  end
-  check(c, "replenish ignores player coins, restocks food",
-    newFood > 0, "newFood=" .. newFood)
 
   -- Empty selection spawns nothing.
   Game:enter(nil, "Grandma")

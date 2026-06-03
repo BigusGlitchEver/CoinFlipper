@@ -9,6 +9,7 @@ local Items       = require("data.board_coins")
 local Tiers       = require("data.coin_tiers")
 local PlayerCoin  = require("entities.player_coin")
 local PlayerCoins = require("data.player_coins")
+local Inventory   = require("components.coins.inventory")
 
 local sqrt  = math.sqrt
 local max   = math.max
@@ -79,7 +80,7 @@ local function findPressedCoin(coins, toolX, toolY, toolR, outConflict, isTriang
       local bestCoin, bestD2 = nil, huge
       for i = 1, #coins do
         local coin = coins[i]
-        if not coin.flipping and not coin.used and not coin.broken then
+        if not coin.flipping and not coin.used and not coin.broken and not coin.isBossCoin then
           local dx = tx - coin.x
           local dy = ty - coin.y
           local d2 = dx*dx + dy*dy
@@ -102,7 +103,7 @@ local function findPressedCoin(coins, toolX, toolY, toolR, outConflict, isTriang
   else
     for i = 1, #coins do
       local coin = coins[i]
-      if not coin.flipping and not coin.used and not coin.broken then
+      if not coin.flipping and not coin.used and not coin.broken and not coin.isBossCoin then
         local dx   = coin.x - toolX
         local dy   = coin.y - toolY
         local dist = sqrt(dx*dx + dy*dy)
@@ -267,7 +268,7 @@ local function catPush(self, catCoin, lx, ly)
   local bx, by, bw, bh = L.boardX, L.boardY, L.boardW, L.boardH
   for i = 1, #self.coins do
     local t = self.coins[i]
-    if t ~= catCoin and not t.flipping and not t.used and not t.broken then
+    if t ~= catCoin and not t.flipping and not t.used and not t.broken and not t.isBossCoin then
       local dx, dy = t.x - lx, t.y - ly
       local sumR   = lr + t.radius
       if dx * dx + dy * dy < sumR * sumR then
@@ -280,6 +281,67 @@ local function catPush(self, catCoin, lx, ly)
         scorePushedCoin(self, t)
       end
     end
+  end
+end
+
+-- Bomb Coin detonation: every resting coin whose disc the bomb's landing disc
+-- touches is immediately broken and retired as debris. The bomb destroys itself
+-- too — but only if it actually contacts at least one coin. Replaces the chain
+-- launch for the Bomb Coin so touched coins are destroyed in place, not launched.
+local function bombDetonate(self, bombCoin, lx, ly)
+  local lr  = bombCoin.radius
+  local hit = false
+  for i = 1, #self.coins do
+    local t = self.coins[i]
+    -- Bombs destroy everything in range — including boss coins (the player can
+    -- clear the boss's supply). Boss coins are just flagged broken/used; no
+    -- chain, no score, no flip. The chain-reaction guard elsewhere still means
+    -- boss coins can never be launched by normal contact.
+    if t ~= bombCoin and not t.flipping and not t.broken then
+      local dx, dy = t.x - lx, t.y - ly
+      local sumR   = lr + t.radius
+      if dx * dx + dy * dy < sumR * sumR then
+        t.broken = true
+        t.used   = true
+        hit      = true
+      end
+    end
+  end
+  if hit then
+    bombCoin.broken = true
+    bombCoin.used   = true
+  end
+end
+
+-- True when a landing at (lx, ly) with the given radius overlaps any RESTING
+-- boss coin's disc. Boss coins mid-flight (in the air) don't count as contact.
+local function touchesBossCoin(self, lx, ly, r)
+  local coins = self.coins
+  for i = 1, #coins do
+    local b = coins[i]
+    if b.isBossCoin and not b.flipping then
+      local dx, dy = b.x - lx, b.y - ly
+      local sumR   = r + b.radius
+      if dx * dx + dy * dy < sumR * sumR then return true end
+    end
+  end
+  return false
+end
+
+-- Fully degrade a player coin that touched a boss coin: drive its wear tracker
+-- to the break threshold and mark it broken (the terminal degradation state),
+-- then write the destruction back to its inventory instance. Idempotent.
+local function degradePlayerCoin(self, coin)
+  if not coin.isPlayerCoin or coin.broken then return end
+  local t = coin.tracker
+  if t then
+    if t.breakPoint then t.wear = max(t.wear, t.breakPoint) end
+    t.calls = max(t.calls, 1)
+  end
+  coin.broken = true
+  coin.used   = true
+  if coin.invId and coin.def then
+    Inventory.removeInstance(coin.def.id, coin.invId)
   end
 end
 
@@ -310,16 +372,41 @@ fireFlip = function(self, coin, contactX, contactY, depth)
   if depth == 0 then self.activeCoin = coin end
   coin:launch(angle, power, arc, item, function(lx, ly)
     local zone, gain = resolveFlip(self, coin, lx, ly, depth)
-    if zone == "red" or zone == "yellow" or zone == "blue" then
-      -- Scored: the coin goes INACTIVE in the point zone (it can't be re-flipped
-      -- from there). Player coins still run their wear tracker first, so a
-      -- breaking flip (e.g. Glass) shatters / crumbles on the way out.
-      if coin.isPlayerCoin and coin:onScore() and coin.onBreakSpawnBasics then
-        spawnBasics(self, lx, ly, coin.onBreakSpawnBasics)
+    local onBoard    = zone ~= "off_board_miss"
+
+    -- Boss contact: a player coin that lands touching a boss coin is fully
+    -- degraded (worn out + broken) by the degradation system, regardless of
+    -- where it scored. Done first so the break supersedes the normal wear step.
+    if coin.isPlayerCoin and not coin.broken and touchesBossCoin(self, lx, ly, coin.radius) then
+      degradePlayerCoin(self, coin)
+    end
+
+    -- Player coin wear: advance on every landing — scoring hit, white miss, or
+    -- off-board. Previously only scoring hits counted; now every use matters.
+    if coin.isPlayerCoin and not coin.broken then
+      local broke = coin:onScore()
+      -- Write the coin's wear back to its inventory instance so it persists off
+      -- the board. invId is set only for coins picked from the player's pouch
+      -- (house coins scattered onto the board carry none).
+      if coin.invId and coin.def then
+        if broke then
+          Inventory.removeInstance(coin.def.id, coin.invId)
+        else
+          Inventory.applyWear(coin.def.id, coin.invId, coin.tracker and coin.tracker:getWear() or 0)
+        end
       end
+      if broke then
+        if coin.onBreakSpawnBasics and onBoard then
+          spawnBasics(self, lx, ly, coin.onBreakSpawnBasics)
+        end
+        coin.used = true   -- broken coin becomes debris; prevent re-flip
+      end
+    end
+
+    if zone == "red" or zone == "yellow" or zone == "blue" then
       coin.used = true
     elseif zone == "white_miss" then
-      coin.used = false
+      if not coin.broken then coin.used = false end
     end
 
     if depth == 0 then
@@ -368,10 +455,13 @@ fireFlip = function(self, coin, contactX, contactY, depth)
       end
     end
 
-    -- Cat Coin: instead of a chain launch, SHOVE touching coins sideways.
-    -- Only this coin type takes the push branch; every other coin chains
-    -- exactly as before.
-    if coin.mechanic == "push" then
+    -- Mechanic-gated landing effects. Each branch is mutually exclusive:
+    --   bomb  → detonate (destroy touching coins + self if any hit)
+    --   push  → shove touching coins sideways (Cat Coin)
+    --   else  → normal chain reaction
+    if coin.mechanic == "bomb" then
+      if onBoard then bombDetonate(self, coin, lx, ly) end
+    elseif coin.mechanic == "push" then
       catPush(self, coin, lx, ly)
     else
       -- Chain reaction: always propagate — the flipping flag on each coin
@@ -392,7 +482,8 @@ tryChainFlip = function(self, landingCoin, lx, ly, depth)
     local target = self.coins[i]
     if target ~= landingCoin
        and not target.flipping
-       and not target.broken then
+       and not target.broken
+       and not target.isBossCoin then   -- boss coins are the boss's alone; never chained
       local dx   = target.x - lx
       local dy   = target.y - ly
       local d2   = dx * dx + dy * dy

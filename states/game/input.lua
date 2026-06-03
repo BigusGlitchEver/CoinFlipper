@@ -45,6 +45,15 @@ function M.mousepressed(self, x, y, button)
   -- tokens (geometry lives in overlays.lua) which we dispatch to state changes.
   local rs = self.runState
   if rs ~= "playing" and rs ~= "boss_fight" then
+    -- DEBUG convenience: the ► floor-jump arrow, while the boss prompt is up,
+    -- skips the fight and ends the run as a win. Checked before the overlay
+    -- eats the click below. (boss_fight reaches the ► handler further down.)
+    if rs == "boss_prompt"
+       and x >= Overlays.DBG_NEXT_X and x <= Overlays.DBG_NEXT_X + Overlays.DBG_W
+       and y >= Overlays.DBG_NEXT_Y and y <= Overlays.DBG_NEXT_Y + Overlays.DBG_H then
+      Lifecycle.setRunState(self, "boss_win")
+      return
+    end
     local action = Overlays.hitTest(self, x, y)
     if action == "next_floor" then
       -- Legacy path: the floor-clear flow now goes straight to the event-card
@@ -80,7 +89,12 @@ function M.mousepressed(self, x, y, button)
   -- ► advances the current stage (floor 3 → boss prompt); ◄ jumps back a floor.
   if x >= Overlays.DBG_NEXT_X and x <= Overlays.DBG_NEXT_X + Overlays.DBG_W
      and y >= Overlays.DBG_NEXT_Y and y <= Overlays.DBG_NEXT_Y + Overlays.DBG_H then
-    Lifecycle.advanceStage(self)
+    -- Debug convenience: at the boss, skip the fight and win outright.
+    if self.runState == "boss_prompt" or self.runState == "boss_fight" then
+      Lifecycle.setRunState(self, "boss_win")
+    else
+      Lifecycle.advanceStage(self)
+    end
     return
   end
   if x >= Overlays.DBG_PREV_X and x <= Overlays.DBG_PREV_X + Overlays.DBG_W

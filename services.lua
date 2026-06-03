@@ -21,6 +21,11 @@ Services.conqueredHouses = {
   GymBro  = false,
 }
 
+-- Timestamp (love.timer.getTime) recorded just before the player enters a
+-- building run. production.lua reads this on map:enter to calculate catch-up
+-- coins earned while the player was inside the game state.
+Services.lastMapDeparture = nil
+
 -- Per-frame tick: accrue passive Marbles from conquered buildings.
 function Services.update(dt)
   Services.bank:accrue(Services.buildings.totalIncome(), dt)

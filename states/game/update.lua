@@ -8,6 +8,7 @@
 local C                = require("states.game.config")
 local MarbleEvent      = require("states.game.marble_event")
 local Boss             = require("states.game.boss")
+local Spawn            = require("states.game.spawn")
 local CardsSelect      = require("states.game.cards_select")
 local CoinsSelect      = require("states.game.coins_select")
 local Hover            = require("states.game.hover")
@@ -75,6 +76,30 @@ function M.run(self, dt)
   -- The board is NOT restocked during the boss fight, so coins never
   -- auto-appear mid-fight. Everything else plays exactly like a normal floor.
   if rs == "boss_fight" then
+    -- Keep the boss stocked: when none of its OWN coins remain flippable and
+    -- nothing is still in flight, the boss can't score any more this batch.
+    -- If the player is ahead on points at that moment, the player wins outright
+    -- (bomb-clearing the boss supply is a legitimate win condition). Otherwise
+    -- a fresh batch shows up so the fight continues.
+    local liveBoss, anyBossInFlight = 0, false
+    for i = 1, #self.coins do
+      local cc = self.coins[i]
+      if cc.isBossCoin then
+        if cc.flipping then
+          anyBossInFlight = true
+        elseif not cc.used then
+          liveBoss = liveBoss + 1
+        end
+      end
+    end
+    if liveBoss == 0 and not anyBossInFlight then
+      if Boss.playerScore(self) > (self.bossMarbles or 0) then
+        Lifecycle.setRunState(self, "boss_win")
+        return
+      end
+      Spawn.scatterBossCoins(self.coins, C.BOSS_COIN_COUNT)
+    end
+
     Boss.update(self, dt)
     local outcome = Boss.check(self)
     if outcome == "player" then
@@ -85,14 +110,15 @@ function M.run(self, dt)
       return
     end
     -- Out of coins: once everything has settled (nothing flipping) and no
-    -- clickable coins remain, the player can no longer score — the board never
-    -- restocks during the boss fight — so the fight is lost.
+    -- PLAYER-flippable coins remain, the player can no longer score — their
+    -- coins never restock during the boss fight — so the fight is lost. Boss
+    -- coins are excluded: the player can't click them, so they don't count.
     local anyFlipping, anyClickable = false, false
     for i = 1, #self.coins do
       local cc = self.coins[i]
       if cc.flipping then
         anyFlipping = true
-      elseif not cc.used then
+      elseif not cc.used and not cc.isBossCoin then
         anyClickable = true
       end
     end
@@ -101,6 +127,10 @@ function M.run(self, dt)
     end
     return
   end
+
+  -- No artificial restock: the board is only ever added to through natural
+  -- means — egg-chain splits, player-coin breaks (Split/Cookie spawning basics),
+  -- and the marble-event burst. Coins are never topped up out of nowhere.
 
   -- Floor target: once reached, just flag it. This surfaces the green
   -- "progress to next floor" arrow on the progress bar but keeps play going —

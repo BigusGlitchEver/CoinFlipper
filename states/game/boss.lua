@@ -72,11 +72,14 @@ local function pickBossFlip(self)
   local zones = L.zones
   if not zones or #zones == 0 then return nil end
 
-  -- Collect live coins (not mid-flip, not already retired), then pick one.
+  -- Collect the boss's OWN live coins (not mid-flip, not already retired). The
+  -- boss is only ever allowed to flip isBossCoin coins; player/food coins are
+  -- off-limits to it. When none remain the caller scores abstractly and the
+  -- per-frame update replenishes a fresh batch (see update.lua).
   local live, n = nil, 0
   for i = 1, #coins do
     local cc = coins[i]
-    if not cc.flipping and not cc.used then
+    if cc.isBossCoin and not cc.flipping and not cc.used then
       n = n + 1
       live = live or {}
       live[n] = cc

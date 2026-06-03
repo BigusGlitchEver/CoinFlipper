@@ -129,9 +129,8 @@ M.BOSS_TARGET       = 20000   -- points-to-win for each side (extrapolated "floo
 M.BOSS_FILL_SECONDS = 300     -- the boss reaches BOSS_TARGET in this many seconds (5 min)
 M.BOSS_SEQ          = { 3, 4, 3, 2, 4, 3 }  -- boss flip interval pattern (seconds), wraps
 M.BOSS_SCORE_MULT   = 3       -- player scoring is worth this much more during the boss fight
+M.BOSS_COIN_COUNT   = 6       -- boss-owned coins scattered at fight start + per replenish batch
 M.CHAIN_BONUS         = { [0] = 1, [1] = 2, [2] = 10, [3] = 100 }
-M.MIN_BOARD_COINS     = 6    -- replenish below this
-M.TARGET_BOARD_COINS  = 8    -- replenish up to this
 M.PANEL_W             = 220  -- left score panel width
 M.BORDER_T            = 10   -- board border thickness (pixels each side)
 M.MARGIN              = 12   -- gap between screen edge/panel and border outer edge

@@ -64,11 +64,11 @@ local function buildInventory()
   local inv = {}
   for i = 1, #PlayerCoins.coins do
     local def = PlayerCoins.coins[i]
-    inv[#inv + 1] = { def = def, count = Inventory.count(def.id) }
+    inv[#inv + 1] = { def = def, count = Inventory.count(def.id), instances = Inventory.list(def.id) }
   end
   for i = 1, #HouseCoins.coins do
     local def = HouseCoins.coins[i]
-    inv[#inv + 1] = { def = def, count = Inventory.count(def.id) }
+    inv[#inv + 1] = { def = def, count = Inventory.count(def.id), instances = Inventory.list(def.id) }
   end
   return inv
 end
@@ -198,10 +198,12 @@ end
 function CS.mousepressed(gameState, x, y)
   if CS.phase ~= "open" then return true end
 
-  -- Overlay open: CHECK toggles it closed; otherwise the overlay owns the click
-  -- (its X closes; everything else is swallowed). CONTINUE is inert.
+  -- Overlay open: it owns the entire screen. Pass the click straight through;
+  -- the overlay handles its own close-X and tray interactions. The CHECK button
+  -- is visually behind the overlay, so the checkBtn rect must NOT be tested here
+  -- — it sits at y≈252 which overlaps the coin grid and would close the overlay
+  -- whenever the player clicks a coin in that band.
   if CS.collection and CS.collection:isOpen() then
-    if inRect(x, y, CS.checkBtn) then CS.collection:close(); return true end
     CS.collection:mousepressed(x, y)
     return true
   end
@@ -223,7 +225,10 @@ end
 
 -- ---------- mousemoved ----------
 function CS.mousemoved(gameState, x, y)
-  -- No hover state yet.
+  -- Forward to the overlay so per-coin hover (durability dots + flavor) works.
+  if CS.collection and CS.collection:isOpen() then
+    CS.collection:mousemoved(x, y)
+  end
 end
 
 -- ---------- keypressed ----------

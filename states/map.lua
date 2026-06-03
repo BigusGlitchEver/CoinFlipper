@@ -10,6 +10,7 @@ local StateMachine = require("statemachine")
 local Services     = require("services")
 local Inventory    = require("components.coins.inventory")
 local HouseCoins   = require("data.house_coins")
+local Production   = require("components.coins.production")
 local C            = require("states.game.config")
 local CoinModal    = require("ui.coin_collection_modal")
 local CardModal    = require("ui.card_collection")
@@ -53,8 +54,11 @@ local BTN_GAP   = 8
 local TAN  = C.COLOR_HUD_BG
 local INK  = { 0.16, 0.11, 0.05 }
 
+-- Coin icon radius inside an empire row (matches old square size).
+local ICON_R = (ROW_H - 16) / 2   -- = 14
+
 -- Lazy fonts.
-local F_TITLE, F_ROW, F_BTN, F_CANDY, F_CANDY_LBL
+local F_TITLE, F_ROW, F_BTN, F_CANDY, F_CANDY_LBL, F_SUB
 local function ensureFonts()
   if F_TITLE then return end
   F_TITLE     = lg.newFont(20)
@@ -62,6 +66,7 @@ local function ensureFonts()
   F_BTN       = lg.newFont(12)
   F_CANDY     = lg.newFont(28)
   F_CANDY_LBL = lg.newFont(11)
+  F_SUB       = lg.newFont(10)
 end
 
 -- ---------- Helpers ----------
@@ -112,6 +117,7 @@ end
 -- ---------- Lifecycle ----------
 function Map:enter(prev)
   ensureFonts()
+  Production.update()   -- catch-up: credit coins earned while inside a building
   self.rowScroll = 0
   if not self.coinModal then self.coinModal = CoinModal() end
   if not self.cardModal then self.cardModal = CardModal() end
@@ -122,6 +128,7 @@ end
 function Map:exit() end
 
 function Map:update(dt)
+  Production.update()   -- real-time production tick
   if self.coinModal then self.coinModal:update(dt) end
   if self.cardModal then self.cardModal:update(dt) end
 end
@@ -152,10 +159,44 @@ local function drawCandyDisplay()
   lg.printf("CANDY", cx - 100, 42, 200, "center")
 end
 
+-- Draws the filled arc of a coin circle (bottom-to-top fill, 0.0–1.0).
+-- Uses a polygon computed from the circle arc so no stencil is needed.
+local function drawCoinFill(cx, cy, r, color, progress)
+  if progress <= 0 then return end
+  lg.setColor(color[1], color[2], color[3], 1)
+  if progress >= 1 then
+    lg.circle("fill", cx, cy, r)
+    return
+  end
+  -- Arc from the right cut-point to the left cut-point through the bottom.
+  -- sinCut = 1 - 2p maps [0,1] → [1,-1]; tStart/tEnd are circle angles at the cut y.
+  local sinCut = 1 - 2 * progress
+  local tStart = math.asin(sinCut)          -- right cut-point (Q1/Q4)
+  local tEnd   = math.pi - tStart           -- left cut-point  (Q2/Q3)
+  local arcLen = tEnd - tStart
+  local N      = math.max(6, math.ceil(arcLen / (2 * math.pi) * 32))
+  local verts  = {}
+  for i = 0, N do
+    local theta = tStart + arcLen * i / N
+    verts[#verts + 1] = cx + r * math.cos(theta)
+    verts[#verts + 1] = cy + r * math.sin(theta)
+  end
+  -- Polygon closes automatically from last point back to first (the chord).
+  lg.polygon("fill", verts)
+end
+
 -- Draws one empire row at (x, y). state: "conquered" | "unlocked" | "locked".
+-- Coin circle icon replaces the old colored square; conquered rows also show
+-- a fill-animation and a "CoinName xN" count line.
 local function drawEmpireRow(x, y, w, name, state)
+  local iconCX = x + 4 + ICON_R   -- circle center x (same footprint as old square)
+  local iconCY = y + ROW_H / 2    -- circle center y
+  local textX  = x + ROW_H - 4    -- text starts right of the icon (unchanged)
+
   if state == "locked" then
-    -- Blank dashed placeholder — reveal nothing about future buildings.
+    -- Black coin circle + dashed border; reveal nothing about the building.
+    lg.setColor(0, 0, 0)
+    lg.circle("fill", iconCX, iconCY, ICON_R)
     lg.setColor(INK[1], INK[2], INK[3], 0.30)
     lg.setLineWidth(1.5)
     local dash, gap = 8, 5
@@ -174,18 +215,41 @@ local function drawEmpireRow(x, y, w, name, state)
     return
   end
 
-  local dim = (state == "unlocked")   -- unlocked-but-unconquered = greyed out
-  -- Icon square.
-  if dim then lg.setColor(0.55, 0.55, 0.52)
-  else lg.setColor(0.30, 0.72, 0.34) end
-  lg.rectangle("fill", x + 4, y + 8, ROW_H - 16, ROW_H - 16, 4, 4)
-  lg.setColor(INK[1], INK[2], INK[3], dim and 0.4 or 0.7)
-  lg.setLineWidth(1.5)
-  lg.rectangle("line", x + 4, y + 8, ROW_H - 16, ROW_H - 16, 4, 4)
-  -- Name.
-  lg.setFont(F_ROW)
-  if dim then lg.setColor(0.45, 0.40, 0.32) else lg.setColor(0.16, 0.11, 0.05) end
-  lg.print(name, x + ROW_H - 4, y + floor((ROW_H - F_ROW:getHeight()) / 2))
+  local conquered = (state == "conquered")
+  local coinDef   = HouseCoins.forHouse(name)
+
+  -- Coin circle icon.
+  if conquered and coinDef then
+    local col      = coinDef.color
+    local progress = Production.getProgress(name)
+    drawCoinFill(iconCX, iconCY, ICON_R, col, progress)
+    lg.setColor(col[1], col[2], col[3], 1)
+    lg.setLineWidth(2)
+    lg.circle("line", iconCX, iconCY, ICON_R)
+  else
+    -- Unlocked-unconquered: solid black circle.
+    lg.setColor(0, 0, 0)
+    lg.circle("fill", iconCX, iconCY, ICON_R)
+  end
+
+  -- Text: one or two lines depending on conquest.
+  if conquered and coinDef then
+    local coinId   = coinDef.id
+    local count    = coinId and Inventory.count(coinId) or 0
+    local totalH   = F_ROW:getHeight() + 2 + F_SUB:getHeight()
+    local startY   = y + floor((ROW_H - totalH) / 2)
+    lg.setFont(F_ROW)
+    lg.setColor(INK[1], INK[2], INK[3])
+    lg.print(name, textX, startY)
+    lg.setFont(F_SUB)
+    lg.setColor(INK[1], INK[2], INK[3], 0.75)
+    lg.print(coinDef.name .. " x" .. count, textX, startY + F_ROW:getHeight() + 2)
+  else
+    -- Unlocked-unconquered: house name only, dimmed.
+    lg.setFont(F_ROW)
+    lg.setColor(0.45, 0.40, 0.32)
+    lg.print(name, textX, y + floor((ROW_H - F_ROW:getHeight()) / 2))
+  end
 end
 
 local function drawButton(x, y, w, h, label, mx, my)
@@ -315,12 +379,17 @@ function Map:mousepressed(x, y, button)
   if not i then return end
   if not isUnlocked(i) then return end
   if h.conquered then return end
+  Services.lastMapDeparture = love.timer.getTime()
   StateMachine.switch("game", h.name)
 end
 
 function Map:keypressed(k)
   if self.coinModal and self.coinModal:isOpen() then self.coinModal:keypressed(k); return end
   if self.cardModal and self.cardModal:isOpen() then self.cardModal:keypressed(k); return end
+end
+
+function Map:mousemoved(x, y)
+  if self.coinModal and self.coinModal:isOpen() then self.coinModal:mousemoved(x, y); return end
 end
 
 function Map:wheelmoved(x, y)
@@ -339,7 +408,7 @@ function Map.markConquered(name)
       h.conquered = true
       if Services.conqueredHouses then Services.conqueredHouses[name] = true end
       local coinId = HouseCoins.coinIdForHouse(name)
-      if coinId then Inventory.add(coinId, 10) end
+      if coinId then Inventory.add(coinId, 3) end
       return
     end
   end
@@ -353,6 +422,7 @@ function Map._reset()
   if Services.conqueredHouses then
     for k in pairs(Services.conqueredHouses) do Services.conqueredHouses[k] = false end
   end
+  Production._reset()
 end
 
 return Map

@@ -45,6 +45,12 @@ local COLOR_COIN_OUTLINE = { 0x33/255, 0x33/255, 0x33/255 }
 -- tier fill so it reads as a distinct gold disc.
 local COLOR_COIN_GOLDEN = { 0xFF/255, 0xD4/255, 0x1F/255 }
 
+-- Boss-owned coins: rendered strictly black-and-white (black disc, white
+-- outline) so they're instantly distinguishable from the colourful player and
+-- food coins during a boss fight. Purely a visual override (set on isBossCoin).
+local COLOR_BOSS_FILL    = { 0.07, 0.07, 0.07 }
+local COLOR_BOSS_OUTLINE = { 1, 1, 1 }
+
 -- Pre-allocated star vertex buffer for easy_coin icon (10 points = 20 floats).
 -- Filled each draw call; avoids per-frame table creation.
 local STAR_VERTS = {}
@@ -350,6 +356,12 @@ function Coin:draw()
   -- Full opacity while airborne; faded only when resting and scored.
   local alpha = (self.used and not self.flipping) and 0.30 or 1.0
   local fill  = self.golden and COLOR_COIN_GOLDEN or self.playerColor or Tiers[(self.tier or 0) + 1].color
+  -- Outline is #333333 for ordinary coins; boss coins go fully black/white.
+  local outline = COLOR_COIN_OUTLINE
+  if self.isBossCoin then
+    fill    = COLOR_BOSS_FILL
+    outline = COLOR_BOSS_OUTLINE
+  end
 
   ensureSprites()
   local sprite = SPRITES and SPRITES[self.itemType]
@@ -395,7 +407,7 @@ function Coin:draw()
         else
           lg.setColor(fill[1], fill[2], fill[3], ga)
           lg.ellipse("fill", gx, gy - gz, self.radius * gsx, self.radius)
-          lg.setColor(COLOR_COIN_OUTLINE[1], COLOR_COIN_OUTLINE[2], COLOR_COIN_OUTLINE[3], ga)
+          lg.setColor(outline[1], outline[2], outline[3], ga)
           lg.setLineWidth(2)
           lg.ellipse("line", gx, gy - gz, self.radius * gsx, self.radius)
         end
@@ -417,14 +429,15 @@ function Coin:draw()
   else
     lg.setColor(fill[1], fill[2], fill[3], alpha)
     lg.ellipse("fill", self.x, self.y - self.z, self.radius * sx, self.radius)
-    lg.setColor(COLOR_COIN_OUTLINE[1], COLOR_COIN_OUTLINE[2], COLOR_COIN_OUTLINE[3], alpha)
+    lg.setColor(outline[1], outline[2], outline[3], alpha)
     lg.setLineWidth(2)
     lg.ellipse("line", self.x, self.y - self.z, self.radius * sx, self.radius)
   end
 
   -- Coin icon: shown for food coins only. Player coins skip this block —
   -- their visual identity is the disc colour + crack overlay in PlayerCoin:draw.
-  if not self.used and not sprite and not self.isPlayerCoin then
+  -- Boss coins skip it too: they stay clean black discs for instant recognition.
+  if not self.used and not sprite and not self.isPlayerCoin and not self.isBossCoin then
     local cx = self.x
     local cy = self.y - self.z
     if self.itemType == 'easy_coin' then
