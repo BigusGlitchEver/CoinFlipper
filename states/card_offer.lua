@@ -40,11 +40,15 @@ local LATER_COMMENTS = {
 
 local Offer = {}
 
-local BTN_Y = Render.PY + Render.PH - 52
 local BTN_H = 36
+
+-- Buttons sit a fixed inset above the panel's bottom edge. Read live each build
+-- (Render.PY/PH re-flow with the window) rather than caching at module load.
+local function btnRowY() return Render.PY + Render.PH - 52 end
 
 -- Mystery-phase buttons: SKIP / TAKE IT on floor 1; add VISIT SHOP on 2+.
 local function buildMysteryButtons(floorNum)
+  local BTN_Y = btnRowY()
   local b = {}
   if floorNum == 1 then
     local w, gap = 160, 12
@@ -63,6 +67,7 @@ end
 
 -- Revealed-phase buttons: always just SKIP / TAKE IT (no shop).
 local function buildRevealedButtons()
+  local BTN_Y = btnRowY()
   local w, gap = 160, 12
   local x0 = Render.PX + floor((Render.PW - (w * 2 + gap)) * 0.5)
   return {
@@ -94,6 +99,9 @@ function Offer:enter(prev, context)
   self.ctx  = context or {}
   local fnum = self.ctx.floor or 1
 
+  -- Centre the modal on the current window before any button geometry is built.
+  Render.layout()
+
   local EventCards = require("data.event_cards")
   local picked     = EventCards.getRandom(1, {})
   self.card = picked[1]
@@ -124,6 +132,19 @@ function Offer:enter(prev, context)
 end
 
 function Offer:exit() end
+
+-- Re-centre the modal and rebuild the current phase's buttons for the new size.
+function Offer:resize(w, h)
+  Render.layout()
+  local fnum = (self.ctx and self.ctx.floor) or 1
+  if self.phase == "mystery" then
+    self.buttons = buildMysteryButtons(fnum)
+  elseif self.phase == "revealed" then
+    self.buttons = buildRevealedButtons()
+  elseif self.phase == "swap" then
+    self.buttons = buildSwapButtons(self.swapCards and #self.swapCards or 3)
+  end
+end
 
 function Offer:update(dt)
   -- Panel fade-in.

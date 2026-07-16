@@ -12,20 +12,36 @@ local pi    = math.pi
 
 local M = {}
 
--- ---------- Geometry (fixed 800×600) ----------
+-- ---------- Geometry ----------
+-- The panel is a fixed-size centered modal; only its ORIGIN re-flows with the
+-- window. PW/PH/CW/CH are constant sizes; PX/PY (and everything derived) are
+-- recomputed from the live window in M.layout(). Values below are defaults for
+-- the reference 800×600 size until layout() runs. card_offer calls M.layout()
+-- on enter and resize; the M.* fields feed card_offer's button geometry.
 local PW, PH = 440, 370
 local PX, PY = floor((800 - PW) * 0.5), floor((600 - PH) * 0.5)
-M.PX, M.PY, M.PW, M.PH = PX, PY, PW, PH
 
 local CW, CH = 165, 215
 local CCX = PX + floor((PW - CW) * 0.5)  -- card left when scale == 1
 local CY  = PY + 56
-M.CX, M.CY, M.CW, M.CH = CCX, CY, CW, CH
 
--- Swap-phase row geometry (shared with card_offer.buildSwapButtons).
-M.SWAP_TOP   = PY + 92
+M.PW, M.PH = PW, PH
+M.CW, M.CH = CW, CH
 M.SWAP_ROW_H = 50
 M.SWAP_GAP   = 8
+
+-- Recompute the centered panel origin + derived anchors from the live window.
+function M.layout()
+  PX = floor((lg.getWidth()  - PW) * 0.5)
+  PY = floor((lg.getHeight() - PH) * 0.5)
+  CCX = PX + floor((PW - CW) * 0.5)
+  CY  = PY + 56
+  M.PX, M.PY   = PX, PY
+  M.CX, M.CY   = CCX, CY
+  M.SWAP_TOP   = PY + 92
+end
+
+M.layout()
 
 -- ---------- Palette ----------
 local function rgb(r, g, b) return { r/255, g/255, b/255 } end
@@ -200,7 +216,7 @@ function M.draw(self)
   local fonts = self.fonts
 
   lg.setColor(0, 0, 0, 0.60)
-  lg.rectangle("fill", 0, 0, 800, 600)
+  lg.rectangle("fill", 0, 0, lg.getWidth(), lg.getHeight())
 
   col(PANEL_BG, a)
   lg.rectangle("fill", PX, PY, PW, PH, 8, 8)

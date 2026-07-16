@@ -22,8 +22,9 @@ function love.load(arg)
     end
   end
 
-  -- Fix 1: lock window to 800x600 so it fits on a standard laptop screen.
-  love.window.setMode(800, 600, { resizable = false })
+  -- Window size + resizable flag come from conf.lua so the same settings drive
+  -- desktop and mobile. Do NOT re-lock the mode here (that would override the
+  -- resizable flag and break the mobile fill-screen / desktop resize reflow).
   love.window.setTitle("Coin Flipper")
   love.graphics.setBackgroundColor(0.10, 0.12, 0.16)
 
@@ -41,6 +42,13 @@ end
 
 function love.draw()
   StateMachine.draw()
+end
+
+-- Fired when the window/device surface changes size (desktop resize, mobile
+-- rotation/first layout). Forwarded like every other callback so the current
+-- state re-runs its layout rebuild against the new resolution.
+function love.resize(w, h)
+  StateMachine.resize(w, h)
 end
 
 function love.keypressed(k)

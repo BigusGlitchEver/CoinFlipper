@@ -66,10 +66,10 @@ end
 
 -- ---------- Constructor ----------
 
-function CoinCollection:new(inventory)
-  self.inventory = inventory or {}
-  self.opened    = false
-  self.view      = CoinGroupView()
+-- Recomputes the centered panel + close button from the LIVE window size.
+-- Called on construct and on resize so the modal re-flows to any resolution.
+function CoinCollection:relayout()
+  SCREEN_W, SCREEN_H = lg.getWidth(), lg.getHeight()
 
   -- Panel: ~85% wide, ~75% tall, centered.
   self.w = floor(SCREEN_W * 0.85)
@@ -81,6 +81,16 @@ function CoinCollection:new(inventory)
   self.closeSize = 24
   self.closeX    = self.x + self.w - self.closeSize - 16
   self.closeY    = self.y + 16
+end
+
+function CoinCollection:resize(w, h) self:relayout() end
+
+function CoinCollection:new(inventory)
+  self.inventory = inventory or {}
+  self.opened    = false
+  self.view      = CoinGroupView()
+
+  self:relayout()
 
   -- Tray: ordered array of {def, iid, wear, groupIdx} (up to MAX_TRAY). Persists
   -- across open/close so the player's picks survive checking the board.
@@ -147,6 +157,7 @@ function CoinCollection:_rebuildInstances()
 end
 
 function CoinCollection:open()
+  self:relayout()   -- re-centre in case the window changed size while closed
   self.opened = true
   self.view:reset()
   self:_rebuildInstances()

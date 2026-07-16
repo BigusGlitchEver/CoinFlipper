@@ -24,6 +24,9 @@ local lg    = love.graphics
 local floor = math.floor
 local min   = math.min
 
+-- SCREEN_W/H track the LIVE window size (refreshed in layout()); the values
+-- here are only initial defaults until layout() runs. No layout math may depend
+-- on a fixed 800x600 — it all derives from love.graphics.getWidth()/getHeight().
 local SCREEN_W = 800
 local SCREEN_H = 600
 local HUD_W    = 220   -- matches config.PANEL_W; board area starts here
@@ -73,6 +76,29 @@ local function buildInventory()
   return inv
 end
 
+-- ---------- layout (live-size button placement) ----------
+-- Refreshes SCREEN_W/H from the window and centres both buttons in the board
+-- area (right of the HUD). Called from init() and on resize so the screen
+-- re-flows to any resolution.
+local function layout()
+  SCREEN_W = lg.getWidth()
+  SCREEN_H = lg.getHeight()
+
+  -- CHECK COIN COLLECTION button: centered, above CONTINUE with breathing room.
+  local cb = CS.checkBtn
+  cb.w = 260
+  cb.h = 50
+  cb.x = HUD_W + floor((SCREEN_W - HUD_W - cb.w) * 0.5)
+  cb.y = floor(SCREEN_H * 0.42)
+
+  -- CONTINUE button.
+  local b = CS.btn
+  b.w = 160
+  b.h = 44
+  b.x = HUD_W + floor((SCREEN_W - HUD_W - b.w) * 0.5)
+  b.y = floor(SCREEN_H * 0.62)
+end
+
 -- ---------- init (pre-allocate fonts + rects + widget, once) ----------
 function CS.init(gameState)
   F.ensure()
@@ -84,19 +110,7 @@ function CS.init(gameState)
   if not CS.btn then CS.btn = { x = 0, y = 0, w = 0, h = 0 } end
   if not CS.checkBtn then CS.checkBtn = { x = 0, y = 0, w = 0, h = 0 } end
 
-  -- CHECK COIN COLLECTION button: centered, above CONTINUE with breathing room.
-  local cb = CS.checkBtn
-  cb.w = 260
-  cb.h = 50
-  cb.x = HUD_W + floor((SCREEN_W - HUD_W - cb.w) * 0.5)
-  cb.y = floor(SCREEN_H * 0.42)
-
-  -- CONTINUE button (unchanged position/size).
-  local b = CS.btn
-  b.w = 160
-  b.h = 44
-  b.x = HUD_W + floor((SCREEN_W - HUD_W - b.w) * 0.5)
-  b.y = floor(SCREEN_H * 0.62)
+  layout()
 
   if not CS.collection then
     CS.collection = CoinCollection(buildInventory())
@@ -246,6 +260,14 @@ function CS.wheelmoved(gameState, x, y)
   if CS.collection and CS.collection:isOpen() then
     CS.collection:wheelmoved(x, y)
   end
+end
+
+-- ---------- resize ----------
+-- Re-centre the buttons on the new window size. The pouch overlay owns its own
+-- layout; forward the resize so it re-flows too.
+function CS.resize(gameState, w, h)
+  layout()
+  if CS.collection and CS.collection.resize then CS.collection:resize(w, h) end
 end
 
 -- Returns the tray snapshot captured when the player last hit CONTINUE.

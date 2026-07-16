@@ -45,6 +45,7 @@ function StateMachine.keypressed(k)         callIf(current, "keypressed",   k)  
 function StateMachine.mousepressed(x, y, b) callIf(current, "mousepressed", x, y, b)   end
 function StateMachine.mousemoved(x, y)      callIf(current, "mousemoved",   x, y)       end
 function StateMachine.wheelmoved(x, y)      callIf(current, "wheelmoved",   x, y)       end
+function StateMachine.resize(w, h)          callIf(current, "resize",       w, h)       end
 
 -- Test-only helper.
 function StateMachine._reset()

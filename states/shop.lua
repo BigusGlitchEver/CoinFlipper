@@ -48,6 +48,16 @@ end
 
 function Shop:exit() lm.setVisible(true) end
 
+-- Re-flow the bars, viewport, and centred rows to the new window size, then
+-- re-clamp the scroll so it can't sit past the (possibly taller) content.
+function Shop:resize(w, h)
+  L.rebuild()
+  if self.cardSlots and self.coinSlots then
+    L.layoutContent(#self.cardSlots, #self.coinSlots)
+  end
+  self.scrollY = min(L.maxScroll(), max(0, self.scrollY or 0))
+end
+
 -- Translates screen y into content-space y for hit-testing.
 local function toContentY(self, screenY)
   return screenY - L.topBarH + self.scrollY

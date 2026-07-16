@@ -24,13 +24,21 @@ local spriteHouse = love.graphics.newImage("assets/map/house.png")
 
 local Map = {}
 
--- Module-scope so conquest state survives state transitions.
+-- Reference layout is authored at 800×600 (BASE_W/BASE_H). rebuildLayout()
+-- scales every map-area position/size by the live window ratio, so the
+-- neighborhood re-flows to any resolution and is identical at 800×600.
+local BASE_W, BASE_H = 800, 600
+
+-- Module-scope so conquest state survives state transitions. bx/by are the
+-- authored (800×600) positions; x/y are the live scaled positions (set by
+-- rebuildLayout, read by drawing / hit-testing / the smoke tests).
 local houses = {
-  { name = "Grandma", x = 200, y = 210, conquered = false },
-  { name = "Cat",     x = 600, y = 210, conquered = false },
-  { name = "GymBro",  x = 400, y = 430, conquered = false },
+  { name = "Grandma", bx = 200, by = 210, x = 200, y = 210, conquered = false },
+  { name = "Cat",     bx = 600, by = 210, x = 600, y = 210, conquered = false },
+  { name = "GymBro",  bx = 400, by = 430, x = 400, y = 430, conquered = false },
 }
 
+-- Live values (scaled in rebuildLayout); defaults match the 800×600 reference.
 local HOUSE_RADIUS = 70
 local CUL_DE_SAC_CX, CUL_DE_SAC_CY, CUL_DE_SAC_R = 400, 310, 180
 
@@ -41,9 +49,10 @@ local function candyTotal()
   return floor(Services.bank and Services.bank:balance() or 0)
 end
 
--- Empire panel geometry.
+-- Empire panel geometry. PANEL_X follows the live window's right edge (set in
+-- rebuildLayout); the panel keeps a fixed width and full height.
 local PANEL_W   = 180
-local PANEL_X   = 800 - PANEL_W
+local PANEL_X   = BASE_W - PANEL_W
 local ROW_H     = 44
 local ROW_GAP   = 8
 local ROWS_TOP  = 50          -- first row's top, in content space
@@ -69,6 +78,26 @@ local function ensureFonts()
   F_SUB       = lg.newFont(10)
 end
 
+-- ---------- Layout ----------
+-- Recompute every map-area position/size from the live window. Called on enter
+-- and resize. Scaling by the window ratio keeps the authored 800×600 look at
+-- that size (ratio 1) and re-flows everything at any other resolution.
+local function rebuildLayout()
+  local W, H = lg.getWidth(), lg.getHeight()
+  local sx, sy = W / BASE_W, H / BASE_H
+  local s      = min(sx, sy)   -- uniform scale for radii so circles stay round
+
+  for _, h in ipairs(houses) do
+    h.x = h.bx * sx
+    h.y = h.by * sy
+  end
+  HOUSE_RADIUS   = 70 * s
+  CUL_DE_SAC_CX  = BASE_W * 0.5 * sx      -- stays horizontally centred (= 0.5·W)
+  CUL_DE_SAC_CY  = 310 * sy
+  CUL_DE_SAC_R   = 180 * s
+  PANEL_X        = W - PANEL_W
+end
+
 -- ---------- Helpers ----------
 local function isUnlocked(i)
   if i == 1 then return true end
@@ -90,13 +119,13 @@ end
 local function cardBtnRect()
   local w = PANEL_W - 24
   local x = PANEL_X + 12
-  local y = 600 - 12 - BTN_H - BTN_GAP - BTN_H
+  local y = lg.getHeight() - 12 - BTN_H - BTN_GAP - BTN_H
   return x, y, w, BTN_H
 end
 local function coinBtnRect()
   local w = PANEL_W - 24
   local x = PANEL_X + 12
-  local y = 600 - 12 - BTN_H
+  local y = lg.getHeight() - 12 - BTN_H
   return x, y, w, BTN_H
 end
 
@@ -117,6 +146,7 @@ end
 -- ---------- Lifecycle ----------
 function Map:enter(prev)
   ensureFonts()
+  rebuildLayout()       -- project house/panel geometry onto the live window size
   Production.update()   -- catch-up: credit coins earned while inside a building
   self.rowScroll = 0
   if not self.coinModal then self.coinModal = CoinModal() end
@@ -126,6 +156,14 @@ function Map:enter(prev)
 end
 
 function Map:exit() end
+
+-- Re-flow the neighborhood + panel, and forward to the open-able modals so they
+-- re-centre on the new window size too.
+function Map:resize(w, h)
+  rebuildLayout()
+  if self.coinModal and self.coinModal.resize then self.coinModal:resize(w, h) end
+  if self.cardModal and self.cardModal.resize then self.cardModal:resize(w, h) end
+end
 
 function Map:update(dt)
   Production.update()   -- real-time production tick
@@ -147,7 +185,7 @@ local function drawCandyBag(cx, cy, r)
 end
 
 local function drawCandyDisplay()
-  local cx = 400
+  local cx = lg.getWidth() * 0.5
   local bagCx = cx - 70
   drawCandyBag(bagCx, 26, 11)
   lg.setFont(F_CANDY)
@@ -265,12 +303,13 @@ local function drawButton(x, y, w, h, label, mx, my)
 end
 
 local function drawEmpirePanel(self, mx, my)
-  -- Panel background.
+  -- Panel background (full window height).
+  local panelH = lg.getHeight()
   lg.setColor(TAN[1], TAN[2], TAN[3])
-  lg.rectangle("fill", PANEL_X, 0, PANEL_W, 600)
+  lg.rectangle("fill", PANEL_X, 0, PANEL_W, panelH)
   lg.setColor(INK[1], INK[2], INK[3], 0.4)
   lg.setLineWidth(2)
-  lg.line(PANEL_X, 0, PANEL_X, 600)
+  lg.line(PANEL_X, 0, PANEL_X, panelH)
 
   -- Title.
   lg.setFont(F_TITLE); lg.setColor(0.16, 0.11, 0.05)

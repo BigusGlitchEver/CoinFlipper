@@ -15,6 +15,8 @@ local min   = math.min
 
 local CardCollection = Object:extend()
 
+-- SCREEN_W/H + panel origin PX/PY track the LIVE window (refreshed in
+-- relayout()); the values here are just defaults until the modal lays out.
 local SCREEN_W, SCREEN_H = 800, 600
 
 local function rgb(r, g, b) return { r/255, g/255, b/255 } end
@@ -47,15 +49,25 @@ function CardCollection:new(opts)
   end
 
   self.closeSize = 24
-  self.closeX    = PX + PW - self.closeSize - 14
-  self.closeY    = PY + 14
+  self:relayout()
 
   if not self.fonts then
     self.fonts = { title = lg.newFont(22) }
   end
 end
 
-function CardCollection:open()  self.opened = true; self.scroll = 0 end
+-- Re-centre the panel (module-level PX/PY) + close button on the live window.
+function CardCollection:relayout()
+  SCREEN_W, SCREEN_H = lg.getWidth(), lg.getHeight()
+  PX = floor((SCREEN_W - PW) / 2)
+  PY = floor((SCREEN_H - PH) / 2)
+  self.closeX = PX + PW - self.closeSize - 14
+  self.closeY = PY + 14
+end
+
+function CardCollection:resize(w, h) self:relayout() end
+
+function CardCollection:open()  self:relayout(); self.opened = true; self.scroll = 0 end
 function CardCollection:close() self.opened = false end
 function CardCollection:isOpen() return self.opened end
 function CardCollection:update(dt) end

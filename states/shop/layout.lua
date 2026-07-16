@@ -6,6 +6,7 @@
 
 local C = require("states.shop.config")
 
+local lg    = love.graphics
 local floor = math.floor
 local max   = math.max
 
@@ -35,8 +36,10 @@ L.leaveW = C.LEAVE_W
 L.leaveH = C.LEAVE_H
 
 function L.rebuild()
-  L.W          = C.W
-  L.H          = C.H
+  -- Read the LIVE window size so the top/bottom bars and viewport re-flow to any
+  -- resolution. C.W/C.H remain only as the reference desktop default.
+  L.W          = lg.getWidth()
+  L.H          = lg.getHeight()
   L.topBarH    = C.TOP_BAR_H
   L.bottomBarH = C.BOTTOM_BAR_H
   L.bottomBarY = L.H - L.bottomBarH

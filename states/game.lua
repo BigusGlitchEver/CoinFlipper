@@ -47,6 +47,15 @@ local Game = {}
 function Game:enter(prev, houseName) Lifecycle.enter(self, houseName) end
 function Game:exit()                 Lifecycle.exit(self) end
 
+-- Re-flow the board + all overlay/select geometry to the new window size.
+-- L.rebuild re-projects the board/zones; the select submodules re-centre their
+-- own rects; overlays.lua computes its geometry live at draw/hit-test time.
+function Game:resize(w, h)
+  L.rebuild()
+  CardsSelect.resize(self, w, h)
+  CoinsSelect.resize(self, w, h)
+end
+
 -- ---------- Per-frame ----------
 function Game:update(dt) Update.run(self, dt) end
 

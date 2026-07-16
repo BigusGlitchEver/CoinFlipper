@@ -5,7 +5,9 @@
 
 local M = {}
 
--- Fixed 800×600 window (matches conf.lua / the game state).
+-- Reference desktop size only. The shop's live geometry comes from
+-- love.graphics.getWidth()/getHeight() in states/shop/layout.lua — these are
+-- just the pre-rebuild defaults, no layout math depends on them.
 M.W = 800
 M.H = 600
 

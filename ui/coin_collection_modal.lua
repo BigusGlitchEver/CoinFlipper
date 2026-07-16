@@ -21,6 +21,8 @@ local floor = math.floor
 
 local CoinCollectionModal = Object:extend()
 
+-- SCREEN_W/H + panel origin PX/PY track the LIVE window (refreshed in
+-- relayout()); the values here are just defaults until the modal lays out.
 local SCREEN_W, SCREEN_H = 800, 600
 
 local function rgb(r, g, b) return { r/255, g/255, b/255 } end
@@ -61,15 +63,9 @@ function CoinCollectionModal:new(opts)
   self.view      = CoinGroupView()
   self.groups    = buildGroups()
 
-  -- Close button (top-right corner of the panel).
   self.closeSize = 24
-  self.closeX    = PX + PW - self.closeSize - 14
-  self.closeY    = PY + 14
-
-  -- Confirm button (bottom center).
   self.confirmW, self.confirmH = 160, 36
-  self.confirmX = PX + floor((PW - self.confirmW) / 2)
-  self.confirmY = PY + PH - FOOTER_H + floor((FOOTER_H - self.confirmH) / 2)
+  self:relayout()
 
   if not self.fonts then
     self.fonts = {
@@ -79,7 +75,24 @@ function CoinCollectionModal:new(opts)
   end
 end
 
+-- Re-centre the panel (module-level PX/PY), close button, and confirm button on
+-- the live window size. Called on construct, open, and resize.
+function CoinCollectionModal:relayout()
+  SCREEN_W, SCREEN_H = lg.getWidth(), lg.getHeight()
+  PX = floor((SCREEN_W - PW) / 2)
+  PY = floor((SCREEN_H - PH) / 2)
+  -- Close button (top-right corner of the panel).
+  self.closeX = PX + PW - self.closeSize - 14
+  self.closeY = PY + 14
+  -- Confirm button (bottom center).
+  self.confirmX = PX + floor((PW - self.confirmW) / 2)
+  self.confirmY = PY + PH - FOOTER_H + floor((FOOTER_H - self.confirmH) / 2)
+end
+
+function CoinCollectionModal:resize(w, h) self:relayout() end
+
 function CoinCollectionModal:open()
+  self:relayout()   -- re-centre in case the window changed size while closed
   self.opened = true
   self.groups = buildGroups()   -- refresh counts (boss grants, shop buys)
   self.view:reset()

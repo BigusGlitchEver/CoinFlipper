@@ -23,7 +23,11 @@ local max   = math.max
 
 local NUM_FLOORS = C.NUM_FLOORS
 
--- ---------- Overlay geometry (fixed 800 × 600 window) ----------
+-- ---------- Overlay geometry ----------
+-- These are AUTHORING coordinates for the reference 800×600 layout. The overlay
+-- cluster is drawn/hit-tested through a translate offset (overlayOffset below)
+-- that re-centres the whole cluster on the live window, so it stays centered at
+-- any resolution and is pixel-identical at 800×600 (offset 0,0).
 local OVL_X, OVL_Y, OVL_W, OVL_H = 180, 95,  440, 230
 local PRI_X, PRI_Y, PRI_W, PRI_H = 315, 263, 170, 42   -- single action btn (legacy)
 -- "between" overlay now offers two side-by-side buttons: visit the shop or
@@ -34,14 +38,31 @@ local SEC_X, SEC_Y, SEC_W, SEC_H = 180, 340, 440, 120  -- two-button box (win/lo
 local YEA_X, YEA_Y, YEA_W, YEA_H = 219, 408, 175, 38   -- left button
 local NAH_X, NAH_Y, NAH_W, NAH_H = 406, 408, 175, 38   -- right button
 
--- DEBUG floor-jump arrows (bottom-right of the board).
+-- DEBUG floor-jump arrows. Anchored to the LIVE board's bottom-right corner
+-- (positions recomputed each drawDebugArrows so they follow a resize; input.lua
+-- hit-tests the O.DBG_* fields, which stay fresh because the arrows redraw every
+-- playing frame).
 local DBG_W, DBG_H = 30, 26
-local DBG_PREV_X, DBG_PREV_Y = 705, 566
-local DBG_NEXT_X, DBG_NEXT_Y = 742, 566
 local O = {}
 O.DBG_W, O.DBG_H = DBG_W, DBG_H
-O.DBG_PREV_X, O.DBG_PREV_Y = DBG_PREV_X, DBG_PREV_Y
-O.DBG_NEXT_X, O.DBG_NEXT_Y = DBG_NEXT_X, DBG_NEXT_Y
+O.DBG_PREV_X, O.DBG_PREV_Y = 705, 566   -- initial defaults; overwritten in layoutDebugArrows
+O.DBG_NEXT_X, O.DBG_NEXT_Y = 742, 566
+
+-- The offset that re-centres the overlay cluster on the live window. Zero at the
+-- reference 800×600 size, so the authoring coordinates draw pixel-identical.
+local function overlayOffset()
+  return floor(lg.getWidth() * 0.5 - 400), floor(lg.getHeight() * 0.5 - 300)
+end
+
+-- Recompute the debug arrows against the current board rectangle.
+local function layoutDebugArrows()
+  local bx2 = L.boardX + L.boardW
+  local by2 = L.boardY + L.boardH
+  O.DBG_NEXT_X = bx2 - DBG_W - 8
+  O.DBG_PREV_X = O.DBG_NEXT_X - DBG_W - 7
+  O.DBG_NEXT_Y = by2 - DBG_H - 12
+  O.DBG_PREV_Y = O.DBG_NEXT_Y
+end
 
 -- ---------- Palette ----------
 local OVL_BG         = { 0.12, 0.10, 0.08, 0.93 }
@@ -89,18 +110,21 @@ end
 
 -- DEBUG: the two floor-jump arrow buttons in the board's bottom-right.
 function O.drawDebugArrows()
+  layoutDebugArrows()
+  local pX, pY = O.DBG_PREV_X, O.DBG_PREV_Y
+  local nX, nY = O.DBG_NEXT_X, O.DBG_NEXT_Y
   lg.setFont(F.SMALL)
   lg.setColor(1, 1, 1, 0.45)
-  lg.printf("DEBUG FLOOR", DBG_PREV_X - 60, DBG_PREV_Y - 14, DBG_W + 127, "right")
+  lg.printf("DEBUG FLOOR", pX - 60, pY - 14, DBG_W + 127, "right")
   lg.setColor(0, 0, 0, 0.40)
-  lg.rectangle("fill", DBG_PREV_X, DBG_PREV_Y, DBG_W, DBG_H, 4, 4)
+  lg.rectangle("fill", pX, pY, DBG_W, DBG_H, 4, 4)
   lg.setColor(1, 1, 1, 0.85)
-  local pcx, pcy = DBG_PREV_X + DBG_W * 0.5, DBG_PREV_Y + DBG_H * 0.5
+  local pcx, pcy = pX + DBG_W * 0.5, pY + DBG_H * 0.5
   lg.polygon("fill", pcx + 6, pcy - 7, pcx + 6, pcy + 7, pcx - 7, pcy)
   lg.setColor(0, 0, 0, 0.40)
-  lg.rectangle("fill", DBG_NEXT_X, DBG_NEXT_Y, DBG_W, DBG_H, 4, 4)
+  lg.rectangle("fill", nX, nY, DBG_W, DBG_H, 4, 4)
   lg.setColor(1, 1, 1, 0.85)
-  local ncx, ncy = DBG_NEXT_X + DBG_W * 0.5, DBG_NEXT_Y + DBG_H * 0.5
+  local ncx, ncy = nX + DBG_W * 0.5, nY + DBG_H * 0.5
   lg.polygon("fill", ncx - 6, ncy - 7, ncx - 6, ncy + 7, ncx + 7, ncy)
 end
 
@@ -153,9 +177,16 @@ function O.draw(self)
   local rs = self.runState
   F.ensure()
 
-  -- Dim the whole screen.
+  -- Dim the whole screen (full-size, drawn before the centering translate).
   lg.setColor(0, 0, 0, 0.55)
   lg.rectangle("fill", 0, 0, L.W, L.H)
+
+  -- Re-centre the whole overlay cluster on the live window. Buttons are drawn in
+  -- translated space, so shift the mouse into that space too for hover tests.
+  local dx, dy = overlayOffset()
+  mx, my = mx - dx, my - dy
+  lg.push()
+  lg.translate(dx, dy)
 
   -- Main info box.
   lg.setColor(OVL_BG[1], OVL_BG[2], OVL_BG[3], OVL_BG[4])
@@ -185,6 +216,7 @@ function O.draw(self)
       BTN_PRI_BG, BTN_NEG_BG, mx, my)
   end
 
+  lg.pop()
   lg.setColor(1, 1, 1, 1)
 end
 
@@ -194,6 +226,10 @@ local function inRect(x, y, rx, ry, rw, rh)
 end
 
 function O.hitTest(self, x, y)
+  -- Clicks arrive in screen space; the overlay is drawn through overlayOffset(),
+  -- so shift the click into the overlay's translated space before hit-testing.
+  local dx, dy = overlayOffset()
+  x, y = x - dx, y - dy
   local rs = self.runState
   if rs == "between" then
     if inRect(x, y, BSHOP_X, BSHOP_Y, BSHOP_W, BSHOP_H) then return "visit_shop" end

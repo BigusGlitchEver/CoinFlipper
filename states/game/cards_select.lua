@@ -31,6 +31,10 @@ local cos   = math.cos
 local pi    = math.pi
 
 -- ---------- Geometry ----------
+-- SCREEN_W/H track the LIVE window size — refreshed every recomputeLayout() so
+-- the strip re-flows on resize. The values below are just initial defaults;
+-- recomputeLayout() overwrites them (and the derived Y values) from
+-- love.graphics.getWidth()/getHeight() before they are read for drawing/input.
 local SCREEN_W   = 800
 local SCREEN_H   = 600
 local HUD_W      = 220   -- L.panelW (matches config.PANEL_W exactly)
@@ -38,12 +42,12 @@ local HUD_W      = 220   -- L.panelW (matches config.PANEL_W exactly)
 local CARD_W     = 72    -- portrait card width
 local CARD_H     = 110   -- portrait card full height
 local CARD_PEEK  = 37    -- pixels visible in resting state (top 1/3 ish)
-local CARD_REST_Y  = SCREEN_H - CARD_PEEK      -- 563: top edge when peeking
-local CARD_LIFTED_Y = SCREEN_H - CARD_H        -- 490: top edge when fully up
+local CARD_REST_Y  = SCREEN_H - CARD_PEEK      -- top edge when peeking (live)
+local CARD_LIFTED_Y = SCREEN_H - CARD_H        -- top edge when fully up (live)
 
 local SLOTS      = 4     -- cards visible at once
 local BOARD_X    = HUD_W
-local BOARD_W    = SCREEN_W - HUD_W            -- 580px
+local BOARD_W    = SCREEN_W - HUD_W            -- board area width (live)
 
 local BTN_W      = 76    -- LET'S GO! button width
 local BTN_H      = 44
@@ -226,6 +230,14 @@ end
 
 -- ---------- Layout ----------
 local function recomputeLayout()
+  -- Refresh the live window size and everything derived from it, so the strip
+  -- re-flows whenever the window/device resolution changes.
+  SCREEN_W      = lg.getWidth()
+  SCREEN_H      = lg.getHeight()
+  CARD_REST_Y   = SCREEN_H - CARD_PEEK
+  CARD_LIFTED_Y = SCREEN_H - CARD_H
+  BOARD_W       = SCREEN_W - HUD_W
+
   -- Confirm button: right of the card area, vertically centred on lifted height.
   local b = CS.confirmRect
   b.w = BTN_W
@@ -610,6 +622,13 @@ function CS.mousepressed(gameState, x, y)
   end
 
   return false
+end
+
+-- ---------- resize ----------
+-- Re-project all rects onto the new window size. Safe to call any time (the
+-- slide animation reads SCREEN_H live, so an in-flight slide keeps working).
+function CS.resize(gameState, w, h)
+  recomputeLayout()
 end
 
 return CS
