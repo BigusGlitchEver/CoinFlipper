@@ -69,6 +69,9 @@ function M.run(self, dt)
   if self.multBounce  > 0 then self.multBounce  = self.multBounce  - dt end
   if self.scoreFlash  > 0 then self.scoreFlash  = self.scoreFlash  - dt end
   if self.bonusFlash  > 0 then self.bonusFlash  = self.bonusFlash  - dt end
+  if (self.displayMultTimer or 0) > 0 then
+    self.displayMultTimer = self.displayMultTimer - dt
+  end
   if self.cardPanel then self.cardPanel:update(dt) end
   EventCardEffects.update(self, dt)
 

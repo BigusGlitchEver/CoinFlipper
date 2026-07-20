@@ -180,8 +180,12 @@ function M.draw(self)
     local t = self.multBounce / 0.28
     mScale = 1 + 0.32 * t * t
   end
-  local multStr = "x" .. self.multiplier
-  local mcol    = self.multiplier > 1 and COLOR_MULT_GOLD or COLOR_CARD_LABEL
+  -- While a landing is fresh the badge shows that landing's combined
+  -- multiplier (displayMult, set by resolveFlip); otherwise the chain value.
+  local shownMult = (self.displayMultTimer or 0) > 0
+                    and (self.displayMult or 1) or self.multiplier
+  local multStr = "x" .. shownMult
+  local mcol    = shownMult > 1 and COLOR_MULT_GOLD or COLOR_CARD_LABEL
   local mCX     = cx + cw * 0.5
   local mCY     = cy + 135
   lg.push()
@@ -190,7 +194,7 @@ function M.draw(self)
   lg.setFont(F.LARGE)
   local mW  = F.LARGE:getWidth(multStr)
   local mHt = F.LARGE:getHeight()
-  if self.multiplier > 1 then
+  if shownMult > 1 then
     lg.setColor(0.52, 0.32, 0.04, 0.28)
     lg.print(multStr, -mW * 0.5 + 2, -mHt * 0.5 + 2)
   end

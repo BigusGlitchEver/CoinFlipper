@@ -184,10 +184,18 @@ local function resolveFlip(self, coin, landingX, landingY, depth)
       local cardMult      = self.cardScoreMult or 1   -- Lucky Seven etc.
       local gain = max(1, floor(z.points * tierMult * self.multiplier * chainMult * scoreMult * chainCapBonus * cardMult))
       -- Double Down: consumed on the first scoring hit this floor.
+      local dbl = 1
       if self.doubleNextFlip then
         gain = gain * 2
+        dbl  = 2
         self.doubleNextFlip = false
       end
+      -- HUD-facing combined multiplier: every multiplicative factor of THIS
+      -- landing rolled into the one number the badge shows (POINTS x MULT).
+      -- Presentation only — `gain` above stays the scoring truth.
+      self.displayMult      = max(1, floor(tierMult * self.multiplier * chainMult * scoreMult * chainCapBonus * cardMult * dbl))
+      self.displayMultTimer = 0.9
+      self.multBounce       = 0.28
       self.marbles      = self.marbles + gain
       self.floorMarbles = (self.floorMarbles or 0) + gain
       self.runMarbles   = (self.runMarbles   or 0) + gain

@@ -332,6 +332,8 @@ function M.enter(self, houseName)
   F.ensure()
   self.multBounce   = 0
   self.scoreFlash   = 0
+  self.displayMult      = 1   -- combined per-landing multiplier shown on the badge
+  self.displayMultTimer = 0
   self._prevMult    = 1
   self._prevMarbles = 0
   self.hotStreak  = 0

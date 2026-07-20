@@ -284,6 +284,21 @@ function M.run()
   check(c, "5z.1 disc fully outside zone (cr+1 past): white_miss",
     ring == "white_miss", "ring=" .. tostring(ring))
 
+  -- 5z.2) displayMult: a scoring hit publishes the flip's combined multiplier
+  --       for the HUD badge (POINTS x MULT consolidation; presentation only).
+  --       tier-0 red at multiplier 3, depth-1 chain (x2) -> floor(1*3*2) == 6.
+  local dmCoin = CoinClass(0, 0, 14)
+  Game.marbles, Game.multiplier = 0, 3
+  Game.displayMult, Game.displayMultTimer = 1, 0
+  Game._resolveFlip(Game, dmCoin, bx + 130, by + 130, 1)
+  check(c, "5z.2 scoring publishes displayMult (mult 3 x chain 2 == 6)",
+    Game.displayMult == 6 and Game.displayMultTimer > 0,
+    "displayMult=" .. tostring(Game.displayMult))
+  -- Misses leave displayMult alone; the HUD timer just expires.
+  Game.multiplier = 5
+  Game._resolveFlip(Game, dmCoin, bx - 100, by - 100, 0)
+  check(c, "5z.3 a miss does not touch displayMult", Game.displayMult == 6)
+
   -- Restore the real board zones before the input/flip tests below.
   L.zones = realZones
 
