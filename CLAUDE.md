@@ -180,6 +180,37 @@ etc.), require the modules, drive the state machine, and assert on outcomes
 smoke tests in the project's test approach — write one for any non-trivial logic
 change before calling it done. Also byte-check syntax with `luajit -bl <file>`.
 
+## HTML prototype — `prototype/coin_flipper3.html`
+
+A single-file playable web prototype (canvas + vanilla JS, no build step — open
+it in a browser). It is the **design playtest bed**: gameplay/economy ideas land
+here first, get felt out, then the ones that stick are ported to the LÖVE2D
+build. It is AHEAD of the Lua build in several systems: playground tutorial
+duels, entry fees, Bicycle + special cards, coin wear/breakage, pocket tricks,
+trick shots, and the empire production economy.
+
+Orientation (all in the one file — search these function names):
+- `scoreLanding` — the scoring formula and all landing juice (combo popups,
+  golden strikes, card readouts). `flashMult` shows the landing's combined
+  multiplier on the `#chain` badge.
+- `catchUp` / `collectProp` / `hopperOf` — conquered-property production.
+  **Hopper model:** each property banks at most `HOPPER_CYCLES` payouts;
+  production stalls while full; the player collects by clicking the house on
+  the map or its row in the empire panel. Do NOT return to auto-minting into
+  `SAVE.bank` — candy scarcity is a core economy decision
+  (see `docs/MARKET_RESEARCH.md` §3).
+- `drawMap` / `drawNeighborhood` / `drawHouse` / `drawProduction` — the map,
+  including conquered-house idle bob, production dial, and collect beacon.
+- `updateEcon` / `econFloat` — the empire sidebar. `updateHUD` — main HUD.
+- `CFG` (top of the script) — all tuning numbers. `SAVE` persists to
+  localStorage key `coinflipper_save`.
+
+Verifying changes headlessly: syntax-check the script block with node
+(`new Function(...)` over the extracted `<script>`), then drive the page with
+Playwright + the preinstalled Chromium (`/opt/pw-browsers/chromium`) — call the
+game's functions directly via `page.evaluate` and assert on `SAVE`/`G`/DOM.
+The two missing `elevator_music` audio files 404 harmlessly.
+
 ## Current state of the build
 
 **Working (this session):** state machine (`statemachine.lua`) + `main.lua`
