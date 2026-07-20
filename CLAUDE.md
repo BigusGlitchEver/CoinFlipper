@@ -3,6 +3,17 @@
 This file is read automatically at the start of every session. It defines how this
 project is built. Follow it on every change unless I explicitly say otherwise.
 
+## ACTIVE CODEBASE: the HTML prototype — NOT the LÖVE2D build
+
+**All development happens in `prototype/coin_flipper3.html`. Never edit, run,
+or build against the LÖVE2D/Lua version** (`main.lua`, `states/`, `entities/`,
+`components/`, `tests/smoke.lua`, etc.) — it is frozen. Treat the Lua tree and
+its docs as historical reference for design intent only. If a task seems to
+require touching the Lua code, stop and ask first. The Lua-specific rules below
+(LuaJIT performance, 300-line cap, smoke tests, classic.lua) apply only to that
+frozen tree; for the HTML prototype, follow the conventions in the
+"HTML prototype" section.
+
 ## What this is
 
 A hand-drawn 2D kids-conquest game in LÖVE2D (Lua / LuaJIT). You flip items
