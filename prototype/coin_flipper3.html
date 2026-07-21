@@ -377,6 +377,7 @@
   #trickBtn:hover{ filter:brightness(1.06); }
   #trickBtn:active{ transform:translateY(3px); box-shadow:0 1px 0 #0006, inset 0 0 0 3px #ffffff2e; }
   #trickBtn.armed{ animation:trickPulse .7s ease-in-out infinite; }
+  #trickBtn.nudge{ animation:trickPulse .7s ease-in-out 6; }   /* tutorial "press me" wink */
   #trickBtn.onfire{
     background:radial-gradient(circle at 38% 30%, #ffd54a, #ff7a1a 52%, #e0392b);
     animation:trickFire .5s ease-in-out infinite alternate;
@@ -1497,14 +1498,17 @@ function setupDuel(oppKey) {
   G.pickup = null; // no treasures during a flip-off
   loadBoard(opp.board);
   for (let i = 0; i < 5; i++) scatter(makeCoin("basic", "floor", 0, 0));
-  if (oppKey === "kid1") spawnTutorialCoins(); else spawnPlayerCoins();
+  // The guided tutorial goes through the REAL loadout flow (Tommy's loaner
+  // coins); the legacy scatter only remains for a pre-loadout rematch path.
+  if (oppKey === "kid1" && !G.tutorialLoadout) spawnTutorialCoins(); else spawnPlayerCoins();
+  G.tutorialLoadout = false;
   opp.coins.forEach(t => scatter(makeCoin(t, "boss", 0, 0)));
   document.getElementById("topbar").style.display = "flex";
   document.getElementById("bossface").textContent = opp.face;
   showRunUI(true);
   updateHUD(); updateBars();
   if (oppKey === "kid1")
-    log("<b>" + opp.name + ":</b> “Here—take a fistful of my coins. Split, Heavy, Bomb, Glass, Lucky, the works. Flip 'em ALL and watch the table go nuts.”");
+    log("👦 <b>Tommy:</b> “Show me what you packed, new kid. Flip a coin — the table does the rest.”");
   else
     log("<b>" + opp.name + ":</b> “" + opp.taunt + "”");
 }
@@ -2146,6 +2150,7 @@ function finishSettle() {
       G.playerFill += G.actionScore;
       updateBars();
       if (G.playerFill >= G.duelTarget) { duelWon(); return; }
+      tutorTip();   // tutorial only: Tommy runs his mouth between your flips
       G.bossTurnNext = true;
       setTimeout(bossTurn, 700);
     } else {
@@ -2163,6 +2168,26 @@ function finishSettle() {
     }
   }
 }
+// Tutorial Tommy talks DURING the duel — pointing the player at each system
+// in turn (his card, the pocket item, the big red Trick Shot button), staged
+// one tip per flip so nothing dumps at once. Each fires exactly once.
+function tutorTip() {
+  if (!G.duel || G.duel.key !== "kid1" || SAVE.pg1) return;
+  G.tutFlips = (G.tutFlips || 0) + 1;
+  G.tutSeen = G.tutSeen || {};
+  const say = (k, msg) => { if (G.tutSeen[k]) return false; G.tutSeen[k] = 1; log("👦 <b>Tommy:</b> " + msg); return true; };
+  if (G.tutFlips === 1) {
+    if (say("card", "“see my <b>Lucky Streak ♥</b> card working on the right? Cards help all by themselves — every 3rd score pays a bonus. You'll SEE it flash.”")) zapCard("luckyStreak");
+  } else if (G.tutFlips === 2) {
+    say("item", "“that <b>Army Man 🪖</b> in YOUR POCKET? Tap him BEFORE a flip and you can take the whole turn back after. Try it. I dare you.”");
+  } else if (G.tutFlips >= 3) {
+    if (say("red", "“made a few shots now, huh? See the <b>BIG RED BUTTON</b>? Trick Shot. No aimer, pure skill, big candy. Press it… unless you're chicken. 🐔”")) {
+      const b = document.getElementById("trickBtn");
+      if (b) { b.classList.add("nudge"); setTimeout(() => b.classList.remove("nudge"), 4200); }
+    }
+  }
+}
+
 // The Cat's paw: shoves a random loose coin somewhere less convenient
 function pawShove() {
   const cands = G.coins.filter(c => !c.broken && !c.gone && !c.pinned && !inFlight(c));
@@ -2415,7 +2440,7 @@ function startHouseRun(house) {
 function clickSwing() {
   if (!SAVE.pg1) {
     showMsg("👦", "TUTORIAL TOMMY", "“Listen up, it's easy: touch a coin — it flips <i>away</i> from wherever you touch it. On a phone, hold and drag to aim, then let go.” " + COIN_DIAGRAM + "Land on the <b>marked zones</b> — bare ground pays squat. Push my bar over, you win.<br><br>“Which you won't. You can <b>NEVER</b> beat me.”",
-      "WE'LL SEE", () => setupDuel("kid1"));
+      "WE'LL SEE", tutorialSetup);
   } else if (!SAVE.pg2) {
     showMsg("😤", "REX", "“Back for more? Same rules. Less mercy.”", "FLIP!", () => setupDuel("kid2"));
   } else {
@@ -2423,6 +2448,28 @@ function clickSwing() {
       "REMATCH REX", () => setupDuel("kid2"), "LATER", closeMsg);
   }
 }
+// The tutorial walks the SAME phases as a real run — find something, pick
+// cards, pick coins — with Tommy's loaners as the in-story excuse for a
+// brand-new kid having anything to pick from at all.
+function tutorialSetup() {
+  // Phase 1: you always trip over SOMETHING on the way in
+  G.pocket = [{ id: "armyman" }];
+  G.tutSeen = {}; G.tutFlips = 0;
+  showMsg("🪖", "FOUND SOMETHING!", "Halfway to the swings you trip over an <b>Army Man 🪖</b> half-buried in the grass. Pocket tricks are one use each: play him before a flip and you can take the WHOLE turn back afterwards.",
+    "POCKET HIM", () => {
+      // Phase 2: Tommy lends his gear — the excuse for card + coin selection
+      for (const t of ["split", "heavy", "bomb", "glass", "lucky"])
+        SAVE.coinInv[t] = (SAVE.coinInv[t] || 0) + 1;
+      persist();
+      if (!G.runCards.includes("luckyStreak")) G.runCards.push("luckyStreak");
+      showMsg("👦", "TOMMY LENDS YOU HIS STUFF", "“Can't flip AIR, new kid. Here — a fistful of <b>my coins</b>, and borrow my <b>Lucky Streak ♥</b> card so you learn what cards do. Pick your setup like a real match. Beat me and maybe you keep some of it.”",
+        "DEAL", () => {
+          loadBoard(OPPS.kid1.board);   // show the actual court behind the pickers
+          MENU.equip(() => MENU.loadout(() => { G.tutorialLoadout = true; setupDuel("kid1"); }));
+        });
+    });
+}
+
 function clickSlide() {
   if (!SAVE.pg2) { showMsg("👑", "THE SLIDE", "A crowned kid looks down at you. “Beat the swing kids first, rookie.”", "FINE", closeMsg); return; }
   if (SAVE.pgBoss) {

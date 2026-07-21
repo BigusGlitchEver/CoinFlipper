@@ -213,8 +213,20 @@ Orientation (all in the one file — search these function names):
 - `drawMap` / `drawNeighborhood` / `drawHouse` / `drawProduction` — the map,
   including conquered-house idle bob, production dial, and collect beacon.
 - `updateEcon` / `econFloat` — the empire sidebar. `updateHUD` — main HUD.
+- `BAGS` / `gainBank` / `bagCap` — the candy-bag bank cap (pockets → Slide
+  King's bag → Gym Bro's gym bag; story rewards). ALL bank inflows go through
+  `gainBank`; overflow spills. Dev toolbox bypasses (`DEV.candy`, `DEV.bagUp`).
+- `applyWear` — the ONE durability path (scoring flips, bare-table landings,
+  grinding on the Heavy rock all funnel through it). Never add a second.
+- `MENU.genShopStock` / `MENU.reroll` — the nerd's limited random spread
+  (4 coin types ×2 + card + item); nothing restocks without the paid button.
+- `tutorialSetup` / `tutorTip` — the guided kid1 duel (find → equip → loadout
+  phases, staged Tommy chatter). `linger`/`RESULT_LINGER` — outcome screens
+  wait so the board is seen; the 👀 peek button hides any message card.
+- Coins render as bold icons in a thin click circle (`drawCoin`) — no filled
+  discs; the striker disc never draws on touch (the finger is the striker).
 - `CFG` (top of the script) — all tuning numbers. `SAVE` persists to
-  localStorage key `coinflipper_save`.
+  localStorage key `coinflipper_save` (`bagLevel` = candy-bag size).
 
 Verifying changes headlessly: syntax-check the script block with node
 (`new Function(...)` over the extracted `<script>`), then drive the page with
