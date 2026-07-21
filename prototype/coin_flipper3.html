@@ -769,8 +769,12 @@ const CFG = {
     grandma:    { candy: 5,  every: 10, coin: "cookie", coinEvery: 45 },
     cat:        { candy: 8,  every: 10, coin: "yarn",   coinEvery: 55 },
     jock:       { candy: 14, every: 10, coin: "plate",  coinEvery: 65 },
+    lemon:      { candy: 22, every: 10, coin: "lemon",  coinEvery: 70 },
+    dog:        { candy: 32, every: 10, coin: "bone",   coinEvery: 80 },
+    twins:      { candy: 48, every: 10, coin: "star",   coinEvery: 90 },
   },
-  fees: { grandma: 25, cat: 60, jock: 100 },
+  fees: { grandma: 25, cat: 60, jock: 100, lemon: 150, dog: 250, twins: 400 },
+  street2Toll: 500,   // one-time gate fee to open Maple Street (map page 3)
   // ---- Trick Shot: place a target ring (no aimer), flip a coin into it ----
   // 3 shrinking sizes: level 1 ≈ a point zone, level 3 ≈ a medium coin. The
   // reward DOUBLES each level; land 3 in a row and the candy meter catches fire.
@@ -965,6 +969,138 @@ const BOARDS = {
       { shape: "circle", px: .81, py: .66, r: 34, val: 1 },
     ],
     sand: [ { px: .50, py: .14, r: 26 } ] },
+
+  /* ---- MAPLE STREET: the Lemonade Stand — cups, pitchers, the cash box ---- */
+  lf1: { venue: "lemonade", title: "The Counter",
+    zones: [
+      { shape: "circle", px: .50, py: .38, r: 46, val: 3 },     // the tip jar
+      { shape: "circle", px: .32, py: .40, r: 40, val: 2 },
+      { shape: "circle", px: .68, py: .40, r: 40, val: 2 },
+      { shape: "rect",   px: .50, py: .80, w: 480, h: 78, val: 1 },  // the counter top
+      { shape: "circle", px: .16, py: .22, r: 32, val: 1 },
+      { shape: "circle", px: .84, py: .22, r: 32, val: 1 },
+    ],
+    table: { px: .88, py: .86, w: 120, h: 66 } },
+  lf2: { venue: "lemonade", title: "Pitcher Practice",
+    zones: [
+      { shape: "circle", px: .38, py: .32, r: 44, val: 3 },
+      { shape: "circle", px: .62, py: .58, r: 44, val: 2 },
+      { shape: "circle", px: .20, py: .60, r: 38, val: 2 },
+      { shape: "circle", px: .80, py: .30, r: 38, val: 1 },
+      { shape: "rect",   px: .50, py: .86, w: 520, h: 70, val: 1 },
+    ],
+    sand:  [ { px: .50, py: .45, r: 30 } ],                      // a sticky spill mid-board
+    table: { px: .12, py: .86, w: 120, h: 66 } },
+  lf3: { venue: "lemonade", title: "Rush Hour",
+    zones: [
+      { shape: "circle", px: .50, py: .30, r: 40, val: 3 },
+      { shape: "circle", px: .30, py: .50, r: 36, val: 2 },
+      { shape: "circle", px: .70, py: .50, r: 36, val: 2 },
+      { shape: "circle", px: .50, py: .68, r: 34, val: 2 },
+      { shape: "circle", px: .14, py: .26, r: 30, val: 1 },
+      { shape: "circle", px: .86, py: .26, r: 30, val: 1 },
+    ],
+    sand:  [ { px: .30, py: .80, r: 30 }, { px: .70, py: .80, r: 30 } ],
+    table: { px: .50, py: .90, w: 150, h: 58 } },
+  lduel: { venue: "lemonade", title: "Lucy's Stand-Off",
+    zones: [
+      { shape: "circle", px: .50, py: .40, r: 50, val: 3 },
+      { shape: "circle", px: .33, py: .44, r: 42, val: 2 },
+      { shape: "circle", px: .67, py: .44, r: 42, val: 2 },
+      { shape: "circle", px: .50, py: .64, r: 42, val: 2 },
+      { shape: "circle", px: .18, py: .24, r: 32, val: 1 },
+      { shape: "circle", px: .82, py: .24, r: 32, val: 1 },
+    ],
+    table: { px: .50, py: .92, w: 140, h: 52 } },
+
+  /* ---- MAPLE STREET: Biscuit's yard — mud, bones, the water bowl ---- */
+  df1: { venue: "dog", title: "The Yard",
+    zones: [
+      { shape: "circle", px: .50, py: .36, r: 46, val: 3 },     // the food dish
+      { shape: "circle", px: .30, py: .52, r: 40, val: 2 },
+      { shape: "circle", px: .70, py: .52, r: 40, val: 2 },
+      { shape: "rect",   px: .50, py: .84, w: 500, h: 74, val: 1 },  // the dirt run
+      { shape: "circle", px: .15, py: .24, r: 32, val: 1 },
+      { shape: "circle", px: .85, py: .24, r: 32, val: 1 },
+    ],
+    sand:  [ { px: .50, py: .62, r: 28 } ],
+    table: { px: .89, py: .87, w: 116, h: 64 } },
+  df2: { venue: "dog", title: "Bone Collection",
+    zones: [
+      { shape: "circle", px: .26, py: .34, r: 42, val: 3 },
+      { shape: "circle", px: .74, py: .34, r: 42, val: 2 },
+      { shape: "circle", px: .50, py: .58, r: 40, val: 2 },
+      { shape: "circle", px: .26, py: .74, r: 34, val: 1 },
+      { shape: "circle", px: .74, py: .74, r: 34, val: 1 },
+    ],
+    sand:  [ { px: .50, py: .30, r: 28 }, { px: .12, py: .58, r: 26 }, { px: .88, py: .58, r: 26 } ],
+    table: { px: .50, py: .90, w: 140, h: 56 } },
+  df3: { venue: "dog", title: "Doghouse Roof",
+    zones: [
+      { shape: "circle", px: .50, py: .26, r: 38, val: 3 },
+      { shape: "circle", px: .34, py: .46, r: 34, val: 2 },
+      { shape: "circle", px: .66, py: .46, r: 34, val: 2 },
+      { shape: "circle", px: .50, py: .64, r: 32, val: 2 },
+      { shape: "circle", px: .16, py: .30, r: 28, val: 1 },
+      { shape: "circle", px: .84, py: .30, r: 28, val: 1 },
+    ],
+    sand:  [ { px: .28, py: .82, r: 30 }, { px: .72, py: .82, r: 30 } ],
+    table: { px: .50, py: .12, w: 150, h: 52 } },
+  dduel: { venue: "dog", title: "Biscuit's Backyard Brawl",
+    zones: [
+      { shape: "circle", px: .50, py: .42, r: 50, val: 3 },
+      { shape: "circle", px: .34, py: .46, r: 42, val: 2 },
+      { shape: "circle", px: .66, py: .46, r: 42, val: 2 },
+      { shape: "circle", px: .50, py: .66, r: 42, val: 2 },
+      { shape: "circle", px: .18, py: .26, r: 32, val: 1 },
+      { shape: "circle", px: .82, py: .26, r: 32, val: 1 },
+    ],
+    sand:  [ { px: .50, py: .14, r: 26 } ],
+    table: { px: .11, py: .88, w: 116, h: 60 } },
+
+  /* ---- MAPLE STREET: the Treehouse — planks, rope, the knothole ---- */
+  tf1: { venue: "twins", title: "The Rope Ladder",
+    zones: [
+      { shape: "circle", px: .50, py: .24, r: 42, val: 3 },
+      { shape: "circle", px: .50, py: .46, r: 40, val: 2 },
+      { shape: "circle", px: .50, py: .66, r: 38, val: 2 },
+      { shape: "circle", px: .22, py: .36, r: 32, val: 1 },
+      { shape: "circle", px: .78, py: .36, r: 32, val: 1 },
+      { shape: "rect",   px: .50, py: .88, w: 540, h: 66, val: 1 },
+    ],
+    sand:  [ { px: .22, py: .68, r: 28 }, { px: .78, py: .68, r: 28 } ] },
+  tf2: { venue: "twins", title: "Halfway Up",
+    zones: [
+      { shape: "circle", px: .32, py: .30, r: 40, val: 3 },
+      { shape: "circle", px: .68, py: .30, r: 40, val: 3 },     // twins: TWO bullseyes
+      { shape: "circle", px: .50, py: .52, r: 38, val: 2 },
+      { shape: "circle", px: .24, py: .66, r: 34, val: 1 },
+      { shape: "circle", px: .76, py: .66, r: 34, val: 1 },
+    ],
+    sand:  [ { px: .50, py: .28, r: 26 } ],
+    table: { px: .50, py: .90, w: 150, h: 56 } },
+  tf3: { venue: "twins", title: "The Deck",
+    zones: [
+      { shape: "circle", px: .50, py: .30, r: 36, val: 3 },
+      { shape: "circle", px: .28, py: .44, r: 32, val: 2 },
+      { shape: "circle", px: .72, py: .44, r: 32, val: 2 },
+      { shape: "circle", px: .38, py: .66, r: 30, val: 2 },
+      { shape: "circle", px: .62, py: .66, r: 30, val: 2 },
+      { shape: "circle", px: .14, py: .24, r: 26, val: 1 },
+      { shape: "circle", px: .86, py: .24, r: 26, val: 1 },
+    ],
+    sand:  [ { px: .14, py: .78, r: 30 }, { px: .86, py: .78, r: 30 } ],
+    table: { px: .50, py: .10, w: 160, h: 50 } },
+  tduel: { venue: "twins", title: "Two-on-One at the Top",
+    zones: [
+      { shape: "circle", px: .36, py: .38, r: 46, val: 3 },
+      { shape: "circle", px: .64, py: .38, r: 46, val: 3 },     // stereo bullseyes
+      { shape: "circle", px: .50, py: .60, r: 42, val: 2 },
+      { shape: "circle", px: .20, py: .62, r: 34, val: 1 },
+      { shape: "circle", px: .80, py: .62, r: 34, val: 1 },
+    ],
+    sand:  [ { px: .50, py: .16, r: 26 } ],
+    table: { px: .50, py: .92, w: 140, h: 50 } },
 };
 /* Per-venue table dressing: surface, dead-zone naming, confiscation flavour */
 const VENUES = {
@@ -976,6 +1112,16 @@ const VENUES = {
                 loseName: "THE LITTER BOX", losePop: "BURIED!", loseSign: "LITTER BOX — coins get buried!",
                 loseMsg: "Straight into the litter box. The Cat buries it forever. Chain broke." },
   jock:       { base: "#b09878", missName: "SWEAT TOWEL", missFill: "#f0efe6", missEdge: "#b0aca0" },
+  // ---- MAPLE STREET (map page 3) ----
+  lemonade:   { base: "#d9c98a", missName: "STICKY SPILL", missFill: "#f5e6a0", missEdge: "#c9a94a",
+                loseName: "THE CASH BOX", losePop: "KA-CHING!", loseSign: "CASH BOX — all sales final!",
+                loseMsg: "Right into the cash box. “All sales final,” Lucy shrugs. Chain broke." },
+  dog:        { base: "#b5a488", missName: "MUD PUDDLE", missFill: "#8a6f4d", missEdge: "#6f5636",
+                loseName: "THE WATER BOWL", losePop: "SPLASH!", loseSign: "WATER BOWL — coins sink!",
+                loseMsg: "Plop — straight into the water bowl. Biscuit looks proud of you. Chain broke." },
+  twins:      { base: "#a8b894", missName: "THE KNOTHOLE", missFill: "#7a6a4a", missEdge: "#5c4a2a",
+                loseName: "THE TOY CHEST", losePop: "CLUNK!", loseSign: "TOY CHEST — finders keepers!",
+                loseMsg: "It rattles into the twins' toy chest. “Finders—” “—keepers.” Chain broke." },
 };
 
 /* difficulty for flip-offs — scales how fast the RIVAL's bar fills */
@@ -1001,6 +1147,16 @@ const OPPS = {
   jock:   { name: "Gym Bro",        face: "💪", level: 6, barScale: 340, board: "jduel",
             coins: ["basic","basic","basic","basic","heavy","heavy","heavy","heavy"],
             taunt: "Coin flipping? That's just wrist day, little bro. I NEVER skip wrist day." },
+  // ---- MAPLE STREET bosses ----
+  lemon:  { name: "Lemonade Lucy",  face: "🍋", level: 7, barScale: 400,  board: "lduel",
+            coins: ["basic","basic","basic","heavy","heavy","glass","glass"],
+            taunt: "Fifty cents a cup. Zero mercy a flip. Small-business rules." },
+  dog:    { name: "Biscuit",        face: "🐶", level: 8, barScale: 450,  board: "dduel",
+            coins: ["basic","basic","basic","heavy","heavy","heavy","bomb"],
+            taunt: "Woof. (He has already buried three of your coins. You just don't know it yet.)" },
+  twins:  { name: "The Treehouse Twins", face: "👯", level: 9, barScale: 520, board: "tduel",
+            coins: ["basic","basic","basic","heavy","heavy","bomb","bomb","glass"],
+            taunt: "We flip— “—in stereo.” Two against— “—one.” Fair? “Never said it was.”" },
 };
 
 /* ---------------- Houses — fee, themed floors, boss at the top ---------------- */
@@ -1022,6 +1178,25 @@ const HOUSES = {
       { threshold: 100, turns: 12, board: "jf1" },
       { threshold: 200, turns: 14, board: "jf2" },
       { threshold: 350, turns: 16, board: "jf3" },
+    ] },
+  // ---- MAPLE STREET ----
+  lemon: { boss: "lemon",
+    floors: [
+      { threshold: 140, turns: 12, board: "lf1" },
+      { threshold: 260, turns: 14, board: "lf2" },
+      { threshold: 420, turns: 16, board: "lf3" },
+    ] },
+  dog: { boss: "dog",
+    floors: [
+      { threshold: 200, turns: 12, board: "df1" },
+      { threshold: 360, turns: 14, board: "df2" },
+      { threshold: 560, turns: 16, board: "df3" },
+    ] },
+  twins: { boss: "twins",
+    floors: [
+      { threshold: 280, turns: 12, board: "tf1" },
+      { threshold: 480, turns: 14, board: "tf2" },
+      { threshold: 750, turns: 16, board: "tf3" },
     ] },
 };
 const houseFloors = () => HOUSES[G.house].floors;
@@ -1076,14 +1251,23 @@ const TYPES = {
             desc: "Lands like a truck — coins NEAR the landing get blasted into the chain without being touched." },
   crumb:  { icon: "🍪", color: "#b98a4a", bp: Infinity, name: "Crumb", r: 9,
             desc: "A bite of cookie. Flips like a Basic, never breaks." },
+  // ---- MAPLE STREET coins ----
+  lemon:  { icon: "🍋", color: "#e8d24a", bp: 2, name: "Lemon", r: 16, sour: true,
+            desc: "SOUR SQUIRT — coins near its landing slip AWAY from it. Clears a crowded zone (or shoves rivals off one)." },
+  bone:   { icon: "🦴", color: "#e8e2d0", bp: 2, name: "Bone", r: 17, fetch: true,
+            desc: "FETCH! The nearest loose coin gets dragged right up next to where it lands — tee up your next chain." },
+  star:   { icon: "🌟", color: "#f2e05c", bp: 1, name: "Star", r: 13, aura: true,
+            desc: "SHOOTING STAR — while it rests on the board, EVERY scoring landing pays +2 extra candy. Fragile." },
 };
 /* Each coin type has a WEIGHT that drives landing feel: the heavier it is, the
    bigger the shake/dust when it lands and the deeper/louder its thud. The Heavy
    (rock 🪨) and Plate coins are the bruisers; Glass and Crumbs are featherweight. */
 const COIN_WEIGHT = { basic: 1, split: 1.1, heavy: 2.3, bomb: 1.6, glass: 0.55, lucky: 1,
-                      slide: 0.7, cookie: 1.5, yarn: 1.1, plate: 2.1, crumb: 0.5 };
+                      slide: 0.7, cookie: 1.5, yarn: 1.1, plate: 2.1, crumb: 0.5,
+                      lemon: 0.9, bone: 1.2, star: 0.5 };
 function coinWeight(c) { return COIN_WEIGHT[c.type] || 1; }
-const SHOP_PRICES = { split: 12, heavy: 12, bomb: 18, glass: 22, lucky: 18, slide: 30, cookie: 15, yarn: 25, plate: 35 };
+const SHOP_PRICES = { split: 12, heavy: 12, bomb: 18, glass: 22, lucky: 18, slide: 30, cookie: 15, yarn: 25, plate: 35,
+                      lemon: 28, bone: 32, star: 40 };
 const SHOP_CARD_PRICE = 20;
 
 /* ---------------- Pocket tricks — schoolyard treasures, one use each ---------------- */
@@ -1156,7 +1340,7 @@ const BAGS = [
   { name: "your two pockets",          icon: "👖", cap: 150 },
   { name: "the Slide King's candy bag", icon: "🎒", cap: 500 },
   { name: "Gym Bro's gym bag",          icon: "🏋️", cap: 2000 },
-  { name: "a red wagon",                icon: "🛷", cap: 99999 },
+  { name: "a red wagon",                icon: "🛷", cap: 10000 },  // Maple Street's final boss hands it over
 ];
 if (SAVE.bagLevel === undefined) {
   // migrate older saves: credit bags already earned by past conquests
@@ -1267,6 +1451,9 @@ function ownedProps() {
   if (SAVE.grandma) out.push({ key:"grandma",    name:"Grandma's House 🏠", ...CFG.production.grandma });
   if (SAVE.cat)     out.push({ key:"cat",        name:"The Cat's House 🐱", ...CFG.production.cat });
   if (SAVE.jock)    out.push({ key:"jock",       name:"Gym Bro's House 💪", ...CFG.production.jock });
+  if (SAVE.lemon)   out.push({ key:"lemon",      name:"The Lemonade Stand 🍋", ...CFG.production.lemon });
+  if (SAVE.dog)     out.push({ key:"dog",        name:"Biscuit's Doghouse 🐶", ...CFG.production.dog });
+  if (SAVE.twins)   out.push({ key:"twins",      name:"The Treehouse 🌳", ...CFG.production.twins });
   return out;
 }
 // Egg-Inc-style silo: each property banks its production into a HOPPER (at
@@ -1351,6 +1538,9 @@ function discoveredTypes() {
   if (SAVE.grandma) t.push("cookie");
   if (SAVE.cat) t.push("yarn");
   if (SAVE.jock) t.push("plate");
+  if (SAVE.lemon) t.push("lemon");
+  if (SAVE.dog) t.push("bone");
+  if (SAVE.twins) t.push("star");
   return t;
 }
 
@@ -1869,6 +2059,12 @@ function scoreLanding(coin, isPlayerFlip, depth, bounced) {
       else { scorePop(p.x, p.y, gained, zone.color); sfx.ding(); }
       // the helping cards visibly DO something: sidebar card zaps + a sparkle
       if (cardIds.length) { sfx.card(); cardIds.forEach(zapCard); }
+      // Shooting Star aura: every resting Star pays +2 on any scoring landing
+      const stars = G.coins.filter(s => s !== coin && TYPES[s.type].aura && !s.broken && !s.gone && !inFlight(s)).length;
+      if (stars > 0) {
+        const extra = addCandy(2 * stars);
+        if (extra > 0) popup(p.x, p.y - 76, "🌟 +" + extra, "#c9911a");
+      }
       // knocked an OPPONENT'S coin into a zone → you pocket those points
       if (isPlayerFlip && coin.owner === "boss") popup(p.x, p.y - 50, "STOLE IT! 😈", "#2e8b57", true);
     } else {
@@ -2089,6 +2285,37 @@ function updateFlights(dt) {
           }
         }
         if (slammed) { popup(c.x, c.y - 26, "SLAM!", "#4a4a4a", true); G.shake = Math.max(G.shake, 6); }
+      }
+      // Lemon Coin: SOUR SQUIRT — nearby coins slip AWAY from the landing
+      if (TYPES[c.type].sour) {
+        let squirted = false;
+        for (const o of G.coins) {
+          const d = dist(o, c);
+          if (o !== c && !o.broken && !o.gone && !o.pinned && !inFlight(o) && d < 110 && d > 1) {
+            const push = Math.min(34, 110 - d);
+            o.x += (o.x - c.x) / d * push;
+            o.y += (o.y - c.y) / d * push;
+            keepOnBoard(o);
+            squirted = true;
+          }
+        }
+        if (squirted) popup(c.x, c.y - 26, "sour! 🍋", "#c9a91a", true);
+      }
+      // Bone Coin: FETCH — the nearest loose coin is dragged right up next to it
+      if (TYPES[c.type].fetch) {
+        let best = null, bd = 1e9;
+        for (const o of G.coins) {
+          const d = dist(o, c);
+          if (o !== c && !o.broken && !o.gone && !o.pinned && !inFlight(o) && d > o.r + c.r + 2 && d < bd) { best = o; bd = d; }
+        }
+        if (best && bd < 240) {
+          const d = bd;
+          const gap = best.r + c.r + 3;   // parked adjacent, NOT touching — tees up the next flip
+          best.x = c.x + (best.x - c.x) / d * gap;
+          best.y = c.y + (best.y - c.y) / d * gap;
+          keepOnBoard(best);
+          popup(c.x, c.y - 26, "fetch! 🦴", "#8a7a5a", true);
+        }
       }
       // Yarn Coin: tangles the table — loose coins get dragged toward the landing
       if (TYPES[c.type].tangle) {
@@ -2379,6 +2606,9 @@ function grantCheapCoins(n) {
   if (SAVE.grandma) pool.push("cookie");
   if (SAVE.cat) pool.push("yarn");
   if (SAVE.jock) pool.push("plate");
+  if (SAVE.lemon) pool.push("lemon");
+  if (SAVE.dog) pool.push("bone");
+  if (SAVE.twins) pool.push("star");
   const got = [];
   for (let i = 0; i < n; i++) {
     const t = pool[Math.floor(Math.random() * pool.length)];
@@ -2450,7 +2680,30 @@ function duelWonNow() {
     SAVE.bagLevel = Math.max(SAVE.bagLevel || 0, 2);
     const pc = grantCheapCoins(2);
     bankRun();
-    showMsg("💪", "GYM CONQUERED! 🏳️", "“Respect, little bro. RESPECT.”<br><br>He tosses you his <b>GYM BAG 🏋️</b> — it holds <b>" + BAGS[2].cap + "</b> candy.<br><br>You discovered the <b>Plate Coin 🏋️</b> — it lands like a truck and blasts nearby coins into the chain. The gym now reps out <b>candy AND Plate Coins</b>. Locker-room change: " + pc + "<br><br>The cul-de-sac is <b>YOURS</b>.",
+    showMsg("💪", "GYM CONQUERED! 🏳️", "“Respect, little bro. RESPECT.”<br><br>He tosses you his <b>GYM BAG 🏋️</b> — it holds <b>" + BAGS[2].cap + "</b> candy.<br><br>You discovered the <b>Plate Coin 🏋️</b> — it lands like a truck and blasts nearby coins into the chain. The gym now reps out <b>candy AND Plate Coins</b>. Locker-room change: " + pc + "<br><br>The cul-de-sac is <b>YOURS</b> — and word is the big kids on <b>MAPLE STREET</b> heard about you…",
+      "BACK TO THE MAP", goMap);
+  } else if (key === "lemon") {
+    SAVE.lemon = true;
+    SAVE.coinInv.lemon = (SAVE.coinInv.lemon || 0) + 2;
+    const pc = grantCheapCoins(2);
+    bankRun();
+    showMsg("🍋", "STAND CONQUERED! 🏳️", "Lucy wipes the counter and shakes your hand. “Hostile takeover. I can respect that.”<br><br>You discovered the <b>Lemon Coin 🍋</b> — its SOUR SQUIRT shoves nearby coins away from wherever it lands. The stand now squeezes out <b>candy AND Lemon Coins</b> for you. Register change: " + pc,
+      "BACK TO THE MAP", goMap);
+  } else if (key === "dog") {
+    SAVE.dog = true;
+    SAVE.coinInv.bone = (SAVE.coinInv.bone || 0) + 2;
+    const pc = grantCheapCoins(2);
+    bankRun();
+    showMsg("🐶", "DOGHOUSE CONQUERED! 🏳️", "Biscuit rolls over. That's the ultimate surrender.<br><br>You discovered the <b>Bone Coin 🦴</b> — FETCH drags the nearest loose coin right up next to its landing, teeing up your next chain. The yard now digs up <b>candy AND Bone Coins</b>. Buried treasure: " + pc,
+      "BACK TO THE MAP", goMap);
+  } else if (key === "twins") {
+    SAVE.twins = true;
+    SAVE.coinInv.star = (SAVE.coinInv.star || 0) + 2;
+    // Maple Street's final boss: the next bag size — the legendary wagon
+    SAVE.bagLevel = Math.max(SAVE.bagLevel || 0, 3);
+    const pc = grantCheapCoins(2);
+    bankRun();
+    showMsg("👯", "TREEHOUSE CONQUERED! 🏳️", "“Okay you win—” “—BOTH of us. That's a first.”<br><br>They wheel out their <b>RED WAGON 🛷</b> — it hauls <b>" + BAGS[3].cap + "</b> candy!<br><br>You discovered the <b>Star Coin 🌟</b> — while it rests on the board, EVERY scoring landing pays extra. The treehouse now drops <b>candy AND Star Coins</b>. Clubhouse dues: " + pc + "<br><br><b>MAPLE STREET IS YOURS.</b>",
       "BACK TO THE MAP", goMap);
   }
 }
@@ -3182,6 +3435,9 @@ function updateEcon() {
     { key:"grandma",    name:"Grandma's House 🏠", owned: SAVE.grandma, p: CFG.production.grandma },
     { key:"cat",        name:"The Cat's House 🐱", owned: SAVE.cat, p: CFG.production.cat },
     { key:"jock",       name:"Gym Bro's House 💪", owned: SAVE.jock, p: CFG.production.jock },
+    { key:"lemon",      name:"The Lemonade Stand 🍋", owned: SAVE.lemon, p: CFG.production.lemon },
+    { key:"dog",        name:"Biscuit's Doghouse 🐶", owned: SAVE.dog, p: CFG.production.dog },
+    { key:"twins",      name:"The Treehouse 🌳", owned: SAVE.twins, p: CFG.production.twins },
   ];
   for (const a of all) {
     const div = document.createElement("div");
@@ -3530,7 +3786,7 @@ function updateHUD() {
   const fi = document.getElementById("floorinfo");
   const turns = document.getElementById("turns");
   if (G.mode === "map") {
-    fi.textContent = G.mapPage === 0 ? "The Playground" : "The Neighborhood";
+    fi.textContent = G.mapPage === 0 ? "The Playground" : G.mapPage === 1 ? "The Neighborhood" : "Maple Street";
     turns.textContent = "";
     document.getElementById("candyline").innerHTML = "Bank: " + SAVE.bank + " / " + bagCap() + " 🍬 " + bagInfo().icon;
     document.getElementById("candybar").style.width = clamp(SAVE.bank / bagCap() * 100, 0, 100) + "%";
@@ -3757,19 +4013,43 @@ function drawMap() {
     ctx.translate(cv.width / 2, 0); ctx.scale(Math.max(s, 0.02), 1); ctx.translate(-cv.width / 2, 0);
   }
   const showPage = (G.pageFlipT >= 0 && G.pageFlipT >= 0.5) ? G.pageFlipTarget : G.mapPage;
-  if (showPage === 0) drawPlayground(); else drawNeighborhood();
+  if (showPage === 0) drawPlayground();
+  else if (showPage === 1) drawNeighborhood();
+  else drawStreet2();
   ctx.restore();
 
   if (G.pageFlipT < 0) {
     if (showPage === 0) {
       drawPageCorner("right", "NEXT ➤");
       G.hotspots.push({ x: cv.width - 90, y: cv.height - 90, w: 80, h: 80, action: () => flipPage(1) });
-    } else {
+    } else if (showPage === 1) {
       drawPageCorner("left", "◀ BACK");
       G.hotspots.push({ x: 10, y: cv.height - 90, w: 80, h: 80, action: () => flipPage(0) });
+      drawPageCorner("right", SAVE.street2 ? "NEXT ➤" : "🔒 " + CFG.street2Toll + "🍬");
+      G.hotspots.push({ x: cv.width - 90, y: cv.height - 90, w: 80, h: 80, action: tryStreet2 });
+    } else {
+      drawPageCorner("left", "◀ BACK");
+      G.hotspots.push({ x: 10, y: cv.height - 90, w: 80, h: 80, action: () => flipPage(1) });
     }
     if (G.shopEvent) drawBikeEvent();
   }
+}
+
+// The plank-fence gate to MAPLE STREET: buy the section once, then it's yours.
+function tryStreet2() {
+  if (SAVE.street2) { flipPage(2); return; }
+  if (!SAVE.jock) {
+    showMsg("🧒", "THE GATE KID", "A kid on a plank fence looks down at you. “Maple Street's for kids who OWN their block. Finish the cul-de-sac first.”", "FAIR", closeMsg);
+    return;
+  }
+  const toll = CFG.street2Toll;
+  if (SAVE.bank < toll) {
+    showMsg("🧒", "THE GATE KID", "“Toll's <b>" + toll + " candy</b>, one time, and Maple Street's open forever. You've got " + SAVE.bank + ". Go shake down your empire.”", "I'LL BE BACK", closeMsg);
+    return;
+  }
+  showMsg2("🧒", "THE GATE KID", "“<b>" + toll + " candy</b> and the big kids' street is yours to walk. Lemonade stand, a dog with a savings problem, and the twins' treehouse. One-time toll.”<br><br>Bank: " + SAVE.bank + " / " + bagCap() + " 🍬",
+    "PAY " + toll + " 🍬 — OPEN MAPLE ST.", () => { SAVE.bank -= toll; SAVE.street2 = true; persist(); updateEcon(); updateHUD(); flipPage(2); },
+    "NOT YET", closeMsg);
 }
 /* the traveling bike kid — a special event on the side of the map */
 function drawBikeEvent() {
@@ -3905,6 +4185,86 @@ function drawNeighborhood() {
   drawHouse(cx + 250, cy + 40, "#d88a7a", "GYM BRO", SAVE.cat, SAVE.jock, "💪", clickJock,
     SAVE.jock ? "✓ candy + plate coins" : SAVE.cat ? "❗ entry " + CFG.fees.jock + " 🍬" : "🔒 beat the Cat", "jock");
   drawWrenchKid(95, 190);
+}
+
+/* Map page 3 — MAPLE STREET: the big kids' block. Lemonade stand, Biscuit's
+   yard, and the twins' treehouse at the end of the road. */
+function drawStreet2() {
+  ctx.fillStyle = "#c2cf9e"; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.fillStyle = "#3a2d1f"; ctx.font = "bold 30px 'Trebuchet MS', Verdana, sans-serif"; ctx.textAlign = "center";
+  ctx.fillText("MAPLE STREET", cv.width / 2, 52);
+  ctx.font = "13px 'Trebuchet MS', Verdana, sans-serif";
+  ctx.fillText("chapter 3 — the big kids' block · you paid the toll, now take the street", cv.width / 2, 74);
+
+  // the street itself: a long road with maple trees
+  ctx.fillStyle = "#9a958c";
+  ctx.fillRect(0, 340, cv.width, 90);
+  ctx.strokeStyle = "#fff8"; ctx.lineWidth = 3; ctx.setLineDash([16, 14]);
+  ctx.beginPath(); ctx.moveTo(0, 385); ctx.lineTo(cv.width, 385); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.font = "26px serif";
+  for (let i = 0; i < 5; i++) ctx.fillText("🍁", 90 + i * 180, 320 + (i % 2) * 8);
+
+  drawHouse(170, 200, "#e8dc8a", "LEMONADE STAND", SAVE.jock, SAVE.lemon, "🍋", clickLemon,
+    SAVE.lemon ? "✓ candy + lemon coins" : SAVE.jock ? "❗ entry " + CFG.fees.lemon + " 🍬" : "🔒 conquer the cul-de-sac", "lemon");
+  drawHouse(450, 555, "#c9b590", "BISCUIT'S YARD", SAVE.lemon, SAVE.dog, "🐶", clickDog,
+    SAVE.dog ? "✓ candy + bone coins" : SAVE.lemon ? "❗ entry " + CFG.fees.dog + " 🍬" : "🔒 beat Lucy first", "dog");
+  drawHouse(730, 200, "#a8c890", "THE TREEHOUSE", SAVE.dog, SAVE.twins, "👯", clickTwins,
+    SAVE.twins ? "✓ candy + star coins" : SAVE.dog ? "❗ entry " + CFG.fees.twins + " 🍬" : "🔒 win over Biscuit", "twins");
+
+  drawWrenchKid(95, 480);
+}
+
+function clickLemon() {
+  if (!SAVE.jock) { showMsg("🔒", "LOCKED", "Lucy serves the whole cul-de-sac. Own it first.", "OK", closeMsg); return; }
+  if (SAVE.lemon) {
+    if (collectProp("lemon") > 0) return;
+    showMsg2("🍋", "THE LEMONADE STAND", "Conquered — Lucy squeezes candy + Lemon Coins for you now. Thirsty for another run?",
+      "PLAY AGAIN (free)", () => startHouseRun("lemon"), "LATER", closeMsg);
+    return;
+  }
+  const fee = CFG.fees.lemon;
+  if (SAVE.bank < fee) {
+    showMsg("🍋", "THE LEMONADE STAND", "Lucy taps the price board: <b>“" + fee + " candy a game. Small-business rules.”</b><br><br>Bank: " + SAVE.bank + " 🍬 — not enough.", "FINE", closeMsg);
+    return;
+  }
+  showMsg2("🍋", "THE LEMONADE STAND", "Entry: <b>" + fee + " 🍬</b> per attempt. Inside: sticky spills, and the <b>CASH BOX keeps</b> any coin that lands in it. Three shifts, then Lucy herself.<br><br>Bank: " + SAVE.bank + " 🍬",
+    "PAY " + fee + " 🍬 & PLAY", () => { SAVE.bank -= fee; persist(); startHouseRun("lemon"); },
+    "NOT TODAY", closeMsg);
+}
+function clickDog() {
+  if (!SAVE.lemon) { showMsg("🔒", "LOCKED", "Biscuit only respects kids Lucy respects. Beat the stand first.", "OK", closeMsg); return; }
+  if (SAVE.dog) {
+    if (collectProp("dog") > 0) return;
+    showMsg2("🐶", "BISCUIT'S YARD", "Conquered — the goodest boy digs up candy + Bone Coins for you. Back for a rematch?",
+      "PLAY AGAIN (free)", () => startHouseRun("dog"), "LATER", closeMsg);
+    return;
+  }
+  const fee = CFG.fees.dog;
+  if (SAVE.bank < fee) {
+    showMsg("🐶", "BISCUIT'S YARD", "The kids at the fence: <b>“" + fee + " candy. And whatever lands in the water bowl is HIS.”</b><br><br>Bank: " + SAVE.bank + " 🍬 — not enough.", "FINE", closeMsg);
+    return;
+  }
+  showMsg2("🐶", "BISCUIT'S YARD", "Entry: <b>" + fee + " 🍬</b> per attempt. Inside: mud puddles swallow coins, the <b>WATER BOWL sinks</b> them for good. Three yards, then Biscuit himself. He is a very good boy. He will destroy you.<br><br>Bank: " + SAVE.bank + " 🍬",
+    "PAY " + fee + " 🍬 & GO IN", () => { SAVE.bank -= fee; persist(); startHouseRun("dog"); },
+    "NOT TODAY", closeMsg);
+}
+function clickTwins() {
+  if (!SAVE.dog) { showMsg("🔒", "LOCKED", "The twins watched Biscuit bury you. Come back when that's fixed.", "OK", closeMsg); return; }
+  if (SAVE.twins) {
+    if (collectProp("twins") > 0) return;
+    showMsg2("👯", "THE TREEHOUSE", "Conquered — the twins drop candy + Star Coins from the deck. One more climb?",
+      "PLAY AGAIN (free)", () => startHouseRun("twins"), "LATER", closeMsg);
+    return;
+  }
+  const fee = CFG.fees.twins;
+  if (SAVE.bank < fee) {
+    showMsg("👯", "THE TREEHOUSE", "A rope ladder rolls up. <b>“" + fee + " candy—”</b> “—or climb somewhere else.”<br><br>Bank: " + SAVE.bank + " 🍬 — not enough.", "FINE", closeMsg);
+    return;
+  }
+  showMsg2("👯", "THE TREEHOUSE", "Entry: <b>" + fee + " 🍬</b> per attempt. Knotholes eat coins, the <b>TOY CHEST keeps</b> them, and at the top it's <b>two against one</b>. Three climbs, then the Twins.<br><br>Bank: " + SAVE.bank + " 🍬",
+    "PAY " + fee + " 🍬 & CLIMB", () => { SAVE.bank -= fee; persist(); startHouseRun("twins"); },
+    "NOT TODAY", closeMsg);
 }
 
 // The block's tinkerer — a CONSTANT map fixture on every page except the

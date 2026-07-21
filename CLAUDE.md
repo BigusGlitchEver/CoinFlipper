@@ -213,9 +213,20 @@ Orientation (all in the one file — search these function names):
 - `drawMap` / `drawNeighborhood` / `drawHouse` / `drawProduction` — the map,
   including conquered-house idle bob, production dial, and collect beacon.
 - `updateEcon` / `econFloat` — the empire sidebar. `updateHUD` — main HUD.
-- `BAGS` / `gainBank` / `bagCap` — the candy-bag bank cap (pockets → Slide
-  King's bag → Gym Bro's gym bag; story rewards). ALL bank inflows go through
-  `gainBank`; overflow spills. Dev toolbox bypasses (`DEV.candy`, `DEV.bagUp`).
+- `BAGS` / `gainBank` / `bagCap` — the candy-bag bank cap (pockets 150 →
+  Slide King's bag 500 → Gym Bro's gym bag 2000 → the twins' red wagon 10000;
+  all story rewards). ALL bank inflows go through `gainBank`; overflow spills.
+  Dev toolbox bypasses (`DEV.candy`, `DEV.bagUp`).
+- `COIN_UPS` / `PROP_UPS` / `MENU.tinker` — the Wrench Kid (Bloons-style
+  upgrades, paid from the bank; he's on every map page except the tutorial).
+  Coin tiers grant real {bp}/{mult} effects via `coinUpBP`/`coinUpMult`;
+  house tiers speed production and grow hoppers. Next two tiers readable,
+  rest blacked out, prices escalate.
+- Map page 3 = MAPLE STREET (`drawStreet2`, `tryStreet2` toll gate,
+  `SAVE.street2`): Lemonade Lucy 🍋 (sour push-away), Biscuit 🐶 (bone
+  fetch), the Treehouse Twins 👯 (star aura). Zone-size defaults are the
+  playtested all×2 / 3×0.5 / 2×0.8 / 1×1; full-span runner rects always span
+  the board with height capped ×1.5.
 - `applyWear` — the ONE durability path (scoring flips, bare-table landings,
   grinding on the Heavy rock all funnel through it). Never add a second.
 - `MENU.genShopStock` / `MENU.reroll` — the nerd's limited random spread
