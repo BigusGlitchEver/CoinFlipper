@@ -995,28 +995,34 @@ const RUN_CARD_POOL = ["piggy", "feather", "luckyStreak", "trickShot", "domino",
 /* ---------------- Coin catalog ---------------- */
 /* Specials are SPENT when you pack them for a floor — they never come home.
    Durability is short on purpose: coins are ammo, not heirlooms. */
+// Coin fills are spread across a saturated colour wheel so same-shaped discs
+// read apart at a glance (Bloons' lesson: distinct hues, high chroma — never
+// two shades of one colour). Every board is a warm mid-tone (see VENUES), so
+// these lean bright/cool to stay off the felt. The emoji carries identity; the
+// fill carries separation. `ring` (optional) is a bold accent rim — used on the
+// bomb so a deliberately dark, dangerous coin stays unmissable.
 const TYPES = {
-  basic:  { icon: "🪙", color: "#c9a227", bp: Infinity, name: "Basic", r: 15,
+  basic:  { icon: "🪙", color: "#f2c230", bp: Infinity, name: "Basic", r: 15,
             desc: "Unlimited supply. Never breaks." },
-  split:  { icon: "🍊", color: "#d9822b", bp: 2, name: "Split", r: 17,
+  split:  { icon: "🍊", color: "#ef5a1e", bp: 2, name: "Split", r: 17,
             desc: "Breaks into two Basic Coins (each may come up GOLDEN)." },
-  heavy:  { icon: "🪨", color: "#8a8f98", bp: 3, name: "Heavy", ticks: 2, r: 24, distBonus: 60, threshold: 0.8,
+  heavy:  { icon: "🪨", color: "#9aa4ad", bp: 3, name: "Heavy", ticks: 2, r: 24, distBonus: 60, threshold: 0.8,
             desc: "Flies farther, hits harder — a big pop centre, and it wears out twice as fast." },
-  bomb:   { icon: "💣", color: "#4a4a4a", bp: 2, name: "Bomb", r: 21,
+  bomb:   { icon: "💣", color: "#2f2b33", ring: "#ff4438", bp: 2, name: "Bomb", r: 21,
             desc: "On breaking, blasts every nearby coin into a chain." },
-  glass:  { icon: "💎", color: "#bfe3ee", bp: 1, name: "Glass", mult: 2, noGrace: true, r: 11,
+  glass:  { icon: "💎", color: "#8fd6ea", bp: 1, name: "Glass", mult: 2, noGrace: true, r: 11,
             desc: "Scores DOUBLE. Shatters on its very first scoring flip." },
-  lucky:  { icon: "🍀", color: "#7ac74f", bp: 0, name: "Lucky", r: 14,
+  lucky:  { icon: "🍀", color: "#3fae4a", bp: 0, name: "Lucky", r: 14,
             desc: "Durability rolled 1–4 and shown on the coin each floor." },
-  slide:  { icon: "🛝", color: "#f0924a", bp: 2, name: "Slide", distBonus: 70, slides: true, r: 10,
+  slide:  { icon: "🛝", color: "#8f5fd6", bp: 2, name: "Slide", distBonus: 70, slides: true, r: 10,
             desc: "SLIDES flat along the board instead of flipping — it stops at the first coin it touches." },
-  cookie: { icon: "🍪", color: "#c9873a", bp: 3, name: "Cookie", crumbs: true, r: 22,
+  cookie: { icon: "🍪", color: "#7a4a24", bp: 3, name: "Cookie", crumbs: true, r: 22,
             desc: "Crumbles as it wears — every wear tick sheds a crumb onto the board." },
-  yarn:   { icon: "🧶", color: "#c86a9a", bp: 2, name: "Yarn", r: 16, tangle: true,
+  yarn:   { icon: "🧶", color: "#d63c96", bp: 2, name: "Yarn", r: 16, tangle: true,
             desc: "Tangles the table — loose coins nearby are dragged toward wherever it lands." },
-  plate:  { icon: "🏋️", color: "#7a8494", bp: 2, name: "Plate", r: 26, distBonus: 30, shockwave: true,
+  plate:  { icon: "🏋️", color: "#4a6d99", bp: 2, name: "Plate", r: 26, distBonus: 30, shockwave: true,
             desc: "Lands like a truck — coins NEAR the landing get blasted into the chain without being touched." },
-  crumb:  { icon: "🍪", color: "#a86f2e", bp: Infinity, name: "Crumb", r: 9,
+  crumb:  { icon: "🍪", color: "#b98a4a", bp: Infinity, name: "Crumb", r: 9,
             desc: "A bite of cookie. Flips like a Basic, never breaks." },
 };
 /* Each coin type has a WEIGHT that drives landing feel: the heavier it is, the
@@ -3651,6 +3657,10 @@ function drawCoin(c, i, hov) {
   // ring shows the coin's current point value: High (ink), Med (purple), Low (red)
   const valColors = ["#3a2d1f", "#8756b8", "#b8452f"];
   ctx.lineWidth = 3; ctx.strokeStyle = valColors[c.valTier]; ctx.stroke();
+  // accent rim: a bold bright ring just outside the coin, so a deliberately
+  // dark type (the bomb) stays unmissable against the felt. Skipped for golden
+  // (its own halo, below). Optional per-type via TYPES[...].ring.
+  if (T.ring && !c.golden) { ctx.beginPath(); ctx.arc(0, 0, c.r + 2.5, 0, 7); ctx.strokeStyle = T.ring; ctx.lineWidth = 2.5; ctx.stroke(); }
   if (c.golden) { ctx.beginPath(); ctx.arc(0, 0, c.r + 7, 0, 7); ctx.strokeStyle = "#ffd70088"; ctx.lineWidth = 3; ctx.stroke(); }
   // contact-split ring: press INSIDE it = short pop, OUTSIDE = long drive.
   // The inner disc gets its OWN lighter shade + a bold ring, so the pop/drive
