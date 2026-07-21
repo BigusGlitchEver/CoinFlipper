@@ -565,10 +565,10 @@
     <span class="dlbl">🎯 POINT ZONE SIZES</span>
     <div class="dtrick">
       <div class="trow"><span>All scoring zones ×</span>
-        <input type="number" min="0.2" max="4" step="0.1" value="1" oninput="zoneTune('all',this.value)"></div>
+        <input type="number" min="0.2" max="4" step="0.1" value="2" oninput="zoneTune('all',this.value)"></div>
       <div class="trow"><span>HIGH·3 / MED·2 / LOW·1 ×</span>
-        <input type="number" min="0.2" max="4" step="0.1" value="1" oninput="zoneTune(3,this.value)">
-        <input type="number" min="0.2" max="4" step="0.1" value="1" oninput="zoneTune(2,this.value)">
+        <input type="number" min="0.2" max="4" step="0.1" value="0.5" oninput="zoneTune(3,this.value)">
+        <input type="number" min="0.2" max="4" step="0.1" value="0.8" oninput="zoneTune(2,this.value)">
         <input type="number" min="0.2" max="4" step="0.1" value="1" oninput="zoneTune(1,this.value)"></div>
       <div class="trow"><span>Hazards (sandbox/table) ×</span>
         <input type="number" min="0.2" max="4" step="0.1" value="1" oninput="zoneTune('hazard',this.value)"></div>
@@ -1068,8 +1068,8 @@ const TYPES = {
             desc: "Durability rolled 1–4 and shown on the coin each floor." },
   slide:  { icon: "🛝", color: "#8f5fd6", bp: 2, name: "Slide", distBonus: 70, slides: true, r: 10,
             desc: "SLIDES flat along the board instead of flipping — it stops at the first coin it touches." },
-  cookie: { icon: "🍪", color: "#7a4a24", bp: 3, name: "Cookie", crumbs: true, r: 22,
-            desc: "Crumbles as it wears — every wear tick sheds a crumb onto the board." },
+  cookie: { icon: "🍪", color: "#7a4a24", bp: 3, name: "Cookie", crumbs: true, r: 15, wearR: [15, 11, 8],
+            desc: "Crumbles as it wears — every crumb that falls off makes the cookie SMALLER (15→11→8)." },
   yarn:   { icon: "🧶", color: "#d63c96", bp: 2, name: "Yarn", r: 16, tangle: true,
             desc: "Tangles the table — loose coins nearby are dragged toward wherever it lands." },
   plate:  { icon: "🏋️", color: "#4a6d99", bp: 2, name: "Plate", r: 26, distBonus: 30, shockwave: true,
@@ -1317,7 +1317,12 @@ function baseR(type) {
   return (o != null) ? o : ((TYPES[type] && TYPES[type].r) || CFG.coinR);
 }
 // Resize every coin on the board to match the current scale + per-type sizes.
-function resizeCoins() { for (const c of G.coins) c.r = baseR(c.type) * CFG.coinScale; }
+function resizeCoins() {
+  for (const c of G.coins) {
+    const wr = TYPES[c.type] && TYPES[c.type].wearR;   // shrunk cookies keep their bite taken out
+    c.r = (wr ? wr[Math.min(c.wear || 0, wr.length - 1)] : baseR(c.type)) * CFG.coinScale;
+  }
+}
 // Sets the global coin-size multiplier, scales the tool disc to match, and
 // resizes every coin already on the board so a live tweak takes effect at once.
 function applyCoinScale(v) {
@@ -1809,6 +1814,8 @@ function applyWear(coin, depth, ticks) {
   }
   coin.wear += (ticks !== undefined ? ticks : (t.ticks || 1));
   if (active("glassCannon")) coin.wear += 1;   // Glass Cannon: everything breaks sooner
+  // shrinking coins (the Cookie): each crumb that falls off makes it smaller
+  if (t.wearR) coin.r = t.wearR[Math.min(coin.wear, t.wearR.length - 1)] * CFG.coinScale;
   if (t.crumbs && coin.wear < coin.bp) {
     const crumb = makeCoin("crumb", coin.owner, coin.x + rnd(-28, 28), coin.y + rnd(-28, 28));
     keepOnBoard(crumb); G.coins.push(crumb);
@@ -2179,7 +2186,7 @@ function tutorTip() {
   if (G.tutFlips === 1) {
     if (say("card", "“see my <b>Lucky Streak ♥</b> card working on the right? Cards help all by themselves — every 3rd score pays a bonus. You'll SEE it flash.”")) zapCard("luckyStreak");
   } else if (G.tutFlips === 2) {
-    say("item", "“that <b>Army Man 🪖</b> in YOUR POCKET? Tap him BEFORE a flip and you can take the whole turn back after. Try it. I dare you.”");
+    say("item", "“tap your <b>POCKET ITEMS</b> during play to be reminded what they do — and to USE them to crush your opponents. That <b>Army Man 🪖</b>? Tap him BEFORE a flip and you can take the whole turn back after. I dare you.”");
   } else if (G.tutFlips >= 3) {
     if (say("red", "“made a few shots now, huh? See the <b>BIG RED BUTTON</b>? Trick Shot. No aimer, pure skill, big candy. Press it… unless you're chicken. 🐔”")) {
       const b = document.getElementById("trickBtn");
@@ -3307,12 +3314,26 @@ function trickTune(field, i, v) {
 // a per-point-value knob (3/2/1), and one for hazards (sandbox + table/litter
 // box). Base dimensions are captured lazily the first time a fresh board's
 // zones are scaled, so repeated tuning never compounds.
-CFG.zone = { all: 1, 3: 1, 2: 1, 1: 1, hazard: 1 };
+// Tuned defaults from playtesting: everything x2, then the good zones pulled
+// back in (3-pointer x0.5, 2-pointer x0.8) so value still means precision.
+CFG.zone = { all: 2, 3: 0.5, 2: 0.8, 1: 1, hazard: 1 };
 function applyZoneScale() {
   for (const z of G.zones) {
     const f = CFG.zone.all * (CFG.zone[z.val] || 1);
     if (z.shape === "circle") { if (z._r0 == null) z._r0 = z.r; z.r = z._r0 * f; }
-    else { if (z._w0 == null) { z._w0 = z.w; z._h0 = z.h; } z.w = z._w0 * f; z.h = z._h0 * f; }
+    else {
+      if (z._w0 == null) { z._w0 = z.w; z._h0 = z.h; }
+      // Long runner rects (Grandma's hallway rug etc.) are special: they must
+      // STILL span the board, so width pins to the full board and only the
+      // height grows — and never past x1.5, or the lane eats the whole floor.
+      if (z._w0 >= B.w * 0.55) {
+        z.w = B.w;
+        z.h = z._h0 * Math.min(f, 1.5);
+      } else {
+        z.w = Math.min(z._w0 * f, B.w);
+        z.h = z._h0 * f;
+      }
+    }
   }
   const hz = CFG.zone.hazard;
   for (const s of G.sand) { if (s._r0 == null) s._r0 = s.r; s.r = s._r0 * hz; }
@@ -3960,9 +3981,14 @@ function drawCoin(c, i, hov) {
     ctx.beginPath(); ctx.arc(0, 0, c.r, 0, 7); ctx.fillStyle = "#ffd700"; ctx.fill();
     ctx.beginPath(); ctx.arc(0, 0, c.r + 7, 0, 7); ctx.strokeStyle = "#ffd70088"; ctx.lineWidth = 3; ctx.stroke();
   }
-  // the thin click circle — the coin's true tappable edge
+  // SOLID backing disc (fully opaque) so the coin never reads as see-through,
+  // then the thin click circle — the coin's true tappable edge.
+  if (!c.golden) {
+    ctx.beginPath(); ctx.arc(0, 0, c.r, 0, 7);
+    ctx.fillStyle = "#fdf6e3"; ctx.fill();
+  }
   ctx.beginPath(); ctx.arc(0, 0, c.r, 0, 7);
-  ctx.lineWidth = 1.8; ctx.strokeStyle = "rgba(58,45,31,.85)"; ctx.stroke();
+  ctx.lineWidth = 1.8; ctx.strokeStyle = "rgba(58,45,31,.95)"; ctx.stroke();
   if (c.type === "crumb") {
     // A broken-off cookie CHUNK, not the whole 🍪 — an irregular chip-studded
     // wedge so a crumb reads as a bit of cookie at a glance, distinct from the
