@@ -1278,6 +1278,7 @@ const G = {
   loadout: null, runCards: [], activeCards: [],
   hotspots: [], wobbleSeed: Math.random() * 1000, time: 0, prodTimer: 0,
   shopEvent: false,
+  shopStock: null, shopRerolls: 0,   // the nerd's limited random spread (per run)
 };
 
 /* ---------------- Helpers ---------------- */
@@ -2365,6 +2366,7 @@ function goMap() {
   // pocket tricks don't survive the walk home
   G.pocket = []; G.armedItem = null; G.doOverArmed = null; G.doOverSnap = null;
   G.callShot = null; G.pickup = null; G.itemPlayedThisTurn = false; G.shopItemsBought = 0;
+  G.shopStock = null; G.shopRerolls = 0;   // the nerd repacks between runs
   showRunUI(false);
   persist();
   // every now and then, the bike kid rolls up on the map as a special event
@@ -2387,6 +2389,7 @@ function startHouseRun(house) {
   G.runCards = [];
   G.activeCards = [];
   G.pocket = []; G.shopItemsBought = 0;
+  G.shopStock = null; G.shopRerolls = 0;   // fresh random spread each run
   const proceed = () => {
     if (MENU.equipPool().length) MENU.equip(() => gotoFloor(0));
     else gotoFloor(0);
@@ -2623,44 +2626,75 @@ const MENU = {
     this.renderEquip();
   },
 
-  /* --- the bicycle shop (Slay-the-Spire energy, kid edition) --- */
+  /* --- the bicycle shop (Slay-the-Spire energy, kid edition) ---
+     The nerd lays out a LIMITED, RANDOM spread: 4 coin types (2 of each), one
+     card, one pocket trick. NOTHING restocks by itself — sold out stays sold
+     out until you pay him to dig back into the backpack (escalating fee),
+     which rerolls the whole spread. */
+  genShopStock() {
+    const pool = discoveredTypes().slice();
+    const picks = {};
+    for (let i = 0; i < 4 && pool.length; i++) {
+      const t = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+      picks[t] = 2;
+    }
+    const cardPool = RUN_CARD_POOL.filter(id => !haveCard(id));
+    G.shopStock = {
+      coins: picks,
+      card: cardPool.length ? cardPool[Math.floor(Math.random() * cardPool.length)] : null,
+      item: ITEM_POOL[Math.floor(Math.random() * ITEM_POOL.length)],
+    };
+  },
   shop(next) {
     this._shopNext = next;
-    if (!this._shopCard || this._shopStale) {
-      const pool = RUN_CARD_POOL.filter(id => !haveCard(id));
-      this._shopCard = pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
-      this._shopItem = ITEM_POOL[Math.floor(Math.random() * ITEM_POOL.length)];
-      this._shopStale = false;
-    }
+    if (!G.shopStock) this.genShopStock();
+    this.renderShop();
+  },
+  rerollCost() { return 10 + (G.shopRerolls || 0) * 5; },
+  reroll() {
+    const cost = this.rerollCost();
+    if (G.runCandy < cost) return;
+    G.runCandy -= cost;
+    G.shopRerolls = (G.shopRerolls || 0) + 1;
+    this.genShopStock();
+    updateHUD();
     this.renderShop();
   },
   renderShop() {
-    // coins are round, laid out in rows
+    const st = G.shopStock;
     let html = "<div class='shopScene'>🤓</div>";
-    html += "<div class='shopSection'>COINS</div><div class='shopCoinGrid'>";
-    for (const t of discoveredTypes()) {
+    // the restock/reroll button — the ONLY way more stock appears
+    const rc = this.rerollCost();
+    html += "<div style='text-align:center; margin:6px 0'><button class='cardBuy' " +
+      (G.runCandy >= rc ? "" : "disabled ") + "onclick='MENU.reroll()'>🔄 RESTOCK THE BACKPACK — " + rc + " 🍬</button></div>";
+    html += "<div class='shopSection'>TODAY'S COINS — limited stock</div><div class='shopCoinGrid'>";
+    for (const t in st.coins) {
       const price = SHOP_PRICES[t];
-      const afford = G.runCandy >= price;
-      html += "<div class='shopCoin'><div class='scoin' style='background:radial-gradient(circle at 35% 30%, #fff9, " + TYPES[t].color + ")'>" + TYPES[t].icon + "</div>" +
+      const left = st.coins[t];
+      const afford = G.runCandy >= price && left > 0;
+      html += "<div class='shopCoin'" + (left <= 0 ? " style='opacity:.45'" : "") + ">" +
+        "<div class='scoin' style='background:radial-gradient(circle at 35% 30%, #fff9, " + TYPES[t].color + ")'>" + TYPES[t].icon + "</div>" +
         "<div class='scname'>" + TYPES[t].name + "</div>" +
-        "<div class='scown'>own " + (SAVE.coinInv[t] || 0) + "</div>" +
+        "<div class='scown'>" + (left > 0 ? "×" + left + " left · own " + (SAVE.coinInv[t] || 0) : "SOLD OUT") + "</div>" +
         "<div class='scprice'>" + price + " 🍬</div>" +
-        "<button class='cardBuy' " + (afford ? "" : "disabled ") + "onclick='MENU.buy(\"" + t + "\")'>BUY</button></div>";
+        "<button class='cardBuy' " + (afford ? "" : "disabled ") + "onclick='MENU.buy(\"" + t + "\")'>" + (left > 0 ? "BUY" : "GONE") + "</button></div>";
     }
     html += "</div>";
     // the card is shown at real card size, legible
-    if (this._shopCard) {
-      const c = CARDS[this._shopCard];
+    if (st.card) {
+      const c = CARDS[st.card];
       const afford = G.runCandy >= SHOP_CARD_PRICE;
       html += "<div class='shopSection'>CARD</div><div class='shopCardRow'>" +
         "<div class='cardTile shopCardTile'><div class='cName'>" + c.name + " " + c.suit + "</div>" +
         "<div class='cIcon'>" + c.icon + "</div><div class='cDesc'>" + c.desc + "</div>" +
         "<div class='cTag'>THIS RUN · " + SHOP_CARD_PRICE + " 🍬</div>" +
         "<button class='cardBuy' " + (afford ? "" : "disabled ") + "onclick='MENU.buyCard()'>BUY</button></div></div>";
+    } else {
+      html += "<div class='shopSection'>CARD — sold out (restock to see another)</div>";
     }
-    // one schoolyard treasure per visit, price climbs the more you buy
-    if (this._shopItem) {
-      const d = ITEMS[this._shopItem];
+    // one schoolyard treasure in stock, price climbs the more you buy
+    if (st.item) {
+      const d = ITEMS[st.item];
       const price = ITEM_BASE_PRICE + G.shopItemsBought * 10;
       const full = G.pocket.length >= 2;
       const afford = G.runCandy >= price && !full;
@@ -2669,35 +2703,41 @@ const MENU = {
         "<div class='cIcon'>" + d.icon + "</div><div class='cDesc'>" + d.desc + "</div>" +
         "<div class='cTag'>ONE USE · " + price + " 🍬" + (full ? " · POCKET FULL" : "") + "</div>" +
         "<button class='cardBuy' " + (afford ? "" : "disabled ") + "onclick='MENU.buyItem()'>BUY</button></div></div>";
+    } else {
+      html += "<div class='shopSection'>POCKET TRICK — sold out (restock for another)</div>";
     }
     this.open("🤓 THE NERD'S STASH",
-      "“I laid it all out on the landing. No refunds. Obviously.” — your run candy: <b>" + G.runCandy + " 🍬</b>",
-      html, "LEAVE SHOP ➜", () => { this._shopStale = true; this._shopNext && this._shopNext(); });
+      "“Today's spread. When it's gone it's GONE — unless you pay me to dig.” — your run candy: <b>" + G.runCandy + " 🍬</b>",
+      html, "LEAVE SHOP ➜", () => { this._shopNext && this._shopNext(); });
   },
   buy(t) {
+    const st = G.shopStock;
     const price = SHOP_PRICES[t];
-    if (G.runCandy < price) return;
+    if (!st || !st.coins[t] || st.coins[t] <= 0 || G.runCandy < price) return;
     G.runCandy -= price;
+    st.coins[t]--;
     SAVE.coinInv[t] = (SAVE.coinInv[t] || 0) + 1;
     persist(); updateHUD();
     this.renderShop();
   },
   buyCard() {
-    if (!this._shopCard || G.runCandy < SHOP_CARD_PRICE) return;
+    const st = G.shopStock;
+    if (!st || !st.card || G.runCandy < SHOP_CARD_PRICE) return;
     G.runCandy -= SHOP_CARD_PRICE;
-    G.runCards.push(this._shopCard);
-    if (G.activeCards.length < 3) G.activeCards.push(this._shopCard); // auto-equip if a slot is free
-    this._shopCard = null;
-    updateHUD();
+    G.runCards.push(st.card);
+    if (G.activeCards.length < 3) G.activeCards.push(st.card); // auto-equip if a slot is free
+    st.card = null;
+    updateHUD(); updateSidebarCards();
     this.renderShop();
   },
   buyItem() {
+    const st = G.shopStock;
     const price = ITEM_BASE_PRICE + G.shopItemsBought * 10;
-    if (!this._shopItem || G.runCandy < price || G.pocket.length >= 2) return;
+    if (!st || !st.item || G.runCandy < price || G.pocket.length >= 2) return;
     G.runCandy -= price;
-    G.pocket.push({ id: this._shopItem });
+    G.pocket.push({ id: st.item });
     G.shopItemsBought++;
-    this._shopItem = null;
+    st.item = null;
     updateHUD(); updatePocket();
     this.renderShop();
   },
