@@ -543,7 +543,8 @@
     <button onclick="DEV.preview()">🎯 Trajectory preview: <span id="pvState">OFF</span></button>
     <button onclick="DEV.skipFloor()">⏭ Skip to next floor</button>
     <button onclick="DEV.conquer()">🏆 Win / conquer this place</button>
-    <button onclick="DEV.candy()">🍬 +100 candy</button>
+    <button onclick="DEV.candy()">🍬 +100 candy (no cap)</button>
+    <button onclick="DEV.bagUp()">👜 Bigger candy bag</button>
     <button onclick="DEV.coins()">💰 +3 of every coin</button>
     <button onclick="DEV.turns()">🔄 +10 turns</button>
     <button onclick="DEV.maxChain()">⛓ Max chain (×5)</button>
@@ -678,6 +679,8 @@ const sfx = {
   pop() { tone(660, 0.09, "triangle", 0.22, 1180); noiseBurst(0.05, 0.13, 1700); },
   // a clean bell "ding" for the base score, and a brighter one for the bonus
   ding() { tone(880, 0.12, "triangle", 0.2); setTimeout(() => tone(1320, 0.15, "triangle", 0.16), 45); },
+  // a card doing its thing — a quick rising "sparkle" so boosts are unmissable
+  card() { tone(740, 0.08, "square", 0.16, 1100); setTimeout(() => tone(1480, 0.13, "triangle", 0.15, 1900), 70); },
   ding2() { tone(1175, 0.12, "triangle", 0.2); setTimeout(() => tone(1760, 0.17, "triangle", 0.18), 50); },
   // a landing thud that gets deeper, longer and louder the heavier the coin is
   land(weight) {
@@ -1137,6 +1140,32 @@ function loadSave() {
 function persist() { SAVE.last = Date.now(); try { localStorage.setItem("coinflipper_save", JSON.stringify(SAVE)); } catch(e){} }
 SAVE = loadSave();
 
+/* ---- The candy BAG: the bank has a physical size. ----
+   You can only hold so much candy; a bigger bag is a story reward. Level 0 is
+   your pockets; the Slide King hands over his candy bag when you dethrone him;
+   Gym Bro (the cul-de-sac's 3rd boss) tosses you his gym bag. The wagon level
+   exists for the dev toolbox. Overflow candy SPILLS — collect smart. */
+const BAGS = [
+  { name: "your two pockets",          icon: "👖", cap: 150 },
+  { name: "the Slide King's candy bag", icon: "🎒", cap: 500 },
+  { name: "Gym Bro's gym bag",          icon: "🏋️", cap: 2000 },
+  { name: "a red wagon",                icon: "🛷", cap: 99999 },
+];
+if (SAVE.bagLevel === undefined) {
+  // migrate older saves: credit bags already earned by past conquests
+  SAVE.bagLevel = (SAVE.pgBoss ? 1 : 0) + (SAVE.jock ? 1 : 0);
+}
+function bagInfo() { return BAGS[Math.min(SAVE.bagLevel || 0, BAGS.length - 1)]; }
+function bagCap() { return bagInfo().cap; }
+// EVERY candy headed for the bank flows through here; overflow spills for good
+// (dev toolbox candy deliberately bypasses this — it pours straight in).
+function gainBank(n) {
+  const room = Math.max(0, bagCap() - SAVE.bank);
+  const add = Math.min(n, room);
+  SAVE.bank += add;
+  return { added: add, lost: n - add };
+}
+
 function ownedProps() {
   const out = [];
   if (SAVE.pgBoss)  out.push({ key:"playground", name:"The Playground 🛝", ...CFG.production.playground });
@@ -1190,15 +1219,24 @@ function collectProp(key) {
   const p = CFG.production[key];
   const total = acc.hc + acc.hk;
   if (total <= 0 || !p) return 0;
-  if (acc.hc > 0) { SAVE.bank += acc.hc; econFloat(key, "+" + acc.hc + "🍬"); }
+  let took = 0;
+  if (acc.hc > 0) {
+    // the bag can only hold so much — what doesn't fit STAYS in the hopper
+    const g = gainBank(acc.hc);
+    took = g.added;
+    acc.hc = g.lost;
+    if (g.added > 0) econFloat(key, "+" + g.added + "🍬");
+    if (g.lost > 0) econFloat(key, bagInfo().icon + " bag full!");
+  }
   if (acc.hk > 0 && p.coin) {
     SAVE.coinInv[p.coin] = (SAVE.coinInv[p.coin] || 0) + acc.hk;
     econFloat(key, "+" + acc.hk + " " + TYPES[p.coin].icon);
+    took += acc.hk;
+    acc.hk = 0;
   }
-  acc.hc = 0; acc.hk = 0;
-  if (sfx.ding2) sfx.ding2();
+  if (took > 0 && sfx.ding2) sfx.ding2();
   persist(); updateEcon(); updateHUD();
-  return total;
+  return took;
 }
 // Ready-to-collect summary for a property (for beacons + row labels).
 function hopperReady(key) {
@@ -1662,23 +1700,29 @@ function scoreLanding(coin, isPlayerFlip, depth, bounced) {
     if (isPlayerFlip && depth === 0) { breakChain(); G.streak = 0; G.consecScores = 0; log(zone.name + " — coin confiscated. Chain broke."); }
     return false;
   } else if (zone.empty) {
-    // bare table: nothing gained, and the coin's point value wears down (unless Steady Hand)
+    // bare table: nothing gained — the coin's value wears down AND the landing
+    // uses up DURABILITY (the fix: missing the zones always costs the coin).
+    // Steady Hand protects against both.
     if (active("steady")) {
       popup(p.x, p.y, "bare table (steady)", "#6a8fbf");
-    } else if (coin.valTier < 2) {
-      coin.valTier++;
-      popup(p.x, p.y, "bare table — value down!", "#8756b8", true);
     } else {
-      popup(p.x, p.y, "bare table…", "#8a8175");
+      if (coin.valTier < 2) {
+        coin.valTier++;
+        popup(p.x, p.y, "bare table — value down!", "#8756b8", true);
+      } else {
+        popup(p.x, p.y, "bare table…", "#8a8175");
+      }
+      applyWear(coin, depth);
     }
   } else {
+    const cardIds = [];
     // Split the maths in two: `mult` is everything the coin does on its own
     // (its type, a golden strike), while `cardMult` is what your EQUIPPED CARDS
     // add on top. We track the cards so the score readout can show the base
     // number first, then climb as each card's help is applied.
     let mult = 1, cardMult = 1;
     const cardHits = [];
-    const addCard = (id, m) => { cardMult *= m; const c = CARDS[id]; if (c) cardHits.push(c.icon || "🃏"); };
+    const addCard = (id, m) => { cardMult *= m; const c = CARDS[id]; if (c) { cardHits.push(c.icon || "🃏"); cardIds.push(id); } };
     if (TYPES[coin.type].mult) mult *= TYPES[coin.type].mult;
     // GOLD: a real golden coin, or a Midas proc — Jackpot doubles either.
     const goldX = CFG.goldenMult * (active("jackpot") ? 2 : 1);
@@ -1694,7 +1738,7 @@ function scoreLanding(coin, isPlayerFlip, depth, bounced) {
     if (active("onARoll") && G.rollMult > 0) addCard("onARoll", 1 + G.rollMult);
     const baseDepth = CFG.chainDepthBonus[Math.min(depth, 3)];
     const depthBonus = CFG.chainDepthBonus[Math.min(depth + (active("chainGang") ? 1 : 0), 3)];
-    if (active("chainGang") && depthBonus > baseDepth) { cardMult *= depthBonus / baseDepth; cardHits.push(CARDS.chainGang.icon); }
+    if (active("chainGang") && depthBonus > baseDepth) { cardMult *= depthBonus / baseDepth; cardHits.push(CARDS.chainGang.icon); cardIds.push("chainGang"); }
     const rawBase = zone.val * CFG.valMult[coin.valTier] * (G.chainLocked || G.chain) * baseDepth * mult;
     let candy = Math.max(1, Math.round(rawBase * cardMult));
     const baseCandy = Math.max(1, Math.round(rawBase));
@@ -1711,6 +1755,8 @@ function scoreLanding(coin, isPlayerFlip, depth, bounced) {
       const delta = gained - baseCandy;
       if (gained >= candy && delta > 0 && cardHits.length) showCardScore(p.x, p.y, baseCandy, delta, cardHits, zone.color);
       else { scorePop(p.x, p.y, gained, zone.color); sfx.ding(); }
+      // the helping cards visibly DO something: sidebar card zaps + a sparkle
+      if (cardIds.length) { sfx.card(); cardIds.forEach(zapCard); }
       // knocked an OPPONENT'S coin into a zone → you pocket those points
       if (isPlayerFlip && coin.owner === "boss") popup(p.x, p.y - 50, "STOLE IT! 😈", "#2e8b57", true);
     } else {
@@ -1736,27 +1782,44 @@ function scoreLanding(coin, isPlayerFlip, depth, bounced) {
     }
   }
 
-  if (scored && !coin.broken && coin.type !== "basic" && isFinite(coin.bp)) {
+  if (scored) {
     coin.scoredFlips++;
-    const t = TYPES[coin.type];
-    // Reinforced card grants one free flip before any wear starts
-    if (active("reinforced") && !coin.graceUsed) {
-      coin.graceUsed = true;
-      popup(coin.x, coin.y - 20, "reinforced!", "#6a8fbf");
-    } else {
-      coin.wear += t.ticks || 1;
-      if (active("glassCannon")) coin.wear += 1;   // Glass Cannon: everything breaks sooner
-      if (t.crumbs && coin.wear < coin.bp) {
-        const crumb = makeCoin("crumb", coin.owner, coin.x + rnd(-28, 28), coin.y + rnd(-28, 28));
-        keepOnBoard(crumb); G.coins.push(crumb);
-        popup(crumb.x, crumb.y, "crumb!", "#c9873a");
-      }
-      if (coin.wear >= coin.bp) breakCoin(coin, depth);
-      // refresh the right-hand panel now so the lost pip pops on the spot
-      if (coin.owner === "player") updateCoinLoadout();
-    }
-  } else if (scored) coin.scoredFlips++;
+    applyWear(coin, depth);
+  }
   return scored;
+}
+
+// THE one durability path: every way a coin can wear (scoring flip, bare-table
+// landing, grinding on the Heavy rock) funnels through here so grace, crumbs,
+// breakage and the pip-pop panel refresh always behave identically.
+function applyWear(coin, depth, ticks) {
+  if (coin.broken || coin.gone || coin.type === "basic" || !isFinite(coin.bp)) return false;
+  const t = TYPES[coin.type];
+  // Reinforced card grants one free wear tick before any wear starts
+  if (active("reinforced") && !coin.graceUsed) {
+    coin.graceUsed = true;
+    popup(coin.x, coin.y - 20, "reinforced!", "#6a8fbf");
+    zapCard("reinforced");
+    return false;
+  }
+  coin.wear += (ticks !== undefined ? ticks : (t.ticks || 1));
+  if (active("glassCannon")) coin.wear += 1;   // Glass Cannon: everything breaks sooner
+  if (t.crumbs && coin.wear < coin.bp) {
+    const crumb = makeCoin("crumb", coin.owner, coin.x + rnd(-28, 28), coin.y + rnd(-28, 28));
+    keepOnBoard(crumb); G.coins.push(crumb);
+    popup(crumb.x, crumb.y, "crumb!", "#c9873a");
+  }
+  if (coin.wear >= coin.bp) breakCoin(coin, depth);
+  // refresh the right-hand panel now so the lost pip POPS on the spot
+  if (coin.owner === "player") updateCoinLoadout();
+  return true;
+}
+
+// A card visibly at work: kick+flash its sidebar tile (see .eqCard.zap CSS).
+function zapCard(id) {
+  const el = document.querySelector(".eqCard[data-card='" + id + "']");
+  if (!el) return;
+  el.classList.remove("zap"); void el.offsetWidth; el.classList.add("zap");
 }
 
 function breakCoin(coin, depth) {
@@ -1874,6 +1937,17 @@ function updateFlights(dt) {
       if (_w >= 1.4) { burst(c.x, c.y, "rgba(60,45,30,.4)", _w * 0.7); G.shake = Math.max(G.shake, clampA(_w * _w * 0.8, 0, 7)); }
     }
     if (!c.gone) {
+      // The Heavy is a STONE: any other coin that lands touching it grinds and
+      // takes an extra wear tick on top of whatever the landing already cost.
+      if (!c.broken && !TYPES[c.type].grinder) {
+        for (const o of G.coins) {
+          if (o !== c && TYPES[o.type].grinder && !o.broken && !o.gone && !inFlight(o) &&
+              dist(o, c) < o.r + c.r) {
+            if (applyWear(c, f.depth, 1)) popup(c.x, c.y - 44, "ground on the rock! 🪨", "#6a7280", true);
+            break;
+          }
+        }
+      }
       // Chain: every coin the landing coin touches flips too — queued into the
       // SAME wave, so multiple contacts fly simultaneously. Contact is taken
       // 0.8r INSIDE the struck coin toward the landing coin (tryChainFlip).
@@ -1954,13 +2028,20 @@ function beginAction() {
   }
 }
 
+// Let the table SPEAK first: every outcome screen waits a beat so the player
+// sees the final board state before a card covers it. (The 👀 peek button on
+// the card lets them look again for as long as they hold it.)
+const RESULT_LINGER = 1400;   // ms the board stays visible before an outcome card
+function linger(fn) { setTimeout(fn, RESULT_LINGER); }
+
 function settleTurn() {
   const isPlayerAction = (G.mode === "floor") || (G.mode === "duel" && !G.bossTurnNext);
-  // Army Man: offer the do-over BEFORE anything is banked or spent
+  // Army Man: offer the do-over BEFORE anything is banked or spent — but only
+  // after a beat, so you SEE what the turn did before deciding to rewind it.
   if (isPlayerAction && G.doOverSnap) {
     const snap = G.doOverSnap;
     G.doOverSnap = null;
-    showMsg2("🪖", "DO-OVER?",
+    linger(() => showMsg2("🪖", "DO-OVER?",
       "The army man salutes. This turn scored <b>" + G.actionScore + "</b> candy. Keep it — or take the WHOLE thing back (coins, candy, wear, everything)?",
       "KEEP IT", () => finishSettle(),
       "DO-OVER! ⏪", () => {
@@ -1974,7 +2055,7 @@ function settleTurn() {
         G.busy = false;
         updateHUD();
         log("Do-over! The board rewinds. The army man has done his duty. 🫡");
-      });
+      }));
     return;
   }
   finishSettle();
@@ -2135,7 +2216,13 @@ function bossTurn() {
 }
 
 /* ---------------- Flow ---------------- */
-function bankRun() { SAVE.bank += G.runCandy; G.runCandy = 0; persist(); }
+function bankRun() {
+  const g = gainBank(G.runCandy);
+  G.runCandy = 0; persist();
+  if (g.lost > 0) log(bagInfo().icon + " " + bagInfo().name + " is <b>FULL</b> — " +
+    g.lost + " candy spilled on the ground! (" + SAVE.bank + "/" + bagCap() + " 🍬)");
+  return g;
+}
 
 function dropCoins(n) {
   const pool = discoveredTypes();
@@ -2168,6 +2255,11 @@ function grantCheapCoins(n) {
 }
 
 function duelWon() {
+  // lock input NOW, show the victory card after the board has had its moment
+  G.busy = true;
+  linger(duelWonNow);
+}
+function duelWonNow() {
   G.busy = true;
   const key = G.duel.key;
   const already = (key === "kid1" && SAVE.pg1) || (key === "kid2" && SAVE.pg2) ||
@@ -2197,9 +2289,11 @@ function duelWon() {
   } else if (key === "slide") {
     SAVE.pgBoss = true;
     SAVE.coinInv.slide = (SAVE.coinInv.slide || 0) + 2;
+    // his crown AND his candy bag: the first real bag upgrade (pockets -> bag)
+    SAVE.bagLevel = Math.max(SAVE.bagLevel || 0, 1);
     const pc = grantCheapCoins(2);
     bankRun();
-    showMsg("👑", "PLAYGROUND CONQUERED! 🏳️", "The Slide King hands over his crown… and his coins: " + pc + "<br><br>You discovered the <b>Slide Coin 🛝</b> — the only coin that <b>slides</b> instead of flipping. The playground now produces candy and Slide Coins for you.<br><br>Flip the map page — the neighborhood awaits!",
+    showMsg("👑", "PLAYGROUND CONQUERED! 🏳️", "The Slide King hands over his crown, his coins (" + pc + ")… and his <b>CANDY BAG 🎒</b> — it holds <b>" + BAGS[1].cap + "</b> candy, way more than your pockets ever could.<br><br>You discovered the <b>Slide Coin 🛝</b> — the only coin that <b>slides</b> instead of flipping. The playground now produces candy and Slide Coins for you.<br><br>Flip the map page — the neighborhood awaits!",
       "BACK TO THE MAP", goMap);
   } else if (key === "grandma") {
     SAVE.grandma = true;
@@ -2217,14 +2311,20 @@ function duelWon() {
   } else if (key === "jock") {
     SAVE.jock = true;
     SAVE.coinInv.plate = (SAVE.coinInv.plate || 0) + 2;
+    // the cul-de-sac's 3rd boss hands over the next bag size
+    SAVE.bagLevel = Math.max(SAVE.bagLevel || 0, 2);
     const pc = grantCheapCoins(2);
     bankRun();
-    showMsg("💪", "GYM CONQUERED! 🏳️", "“Respect, little bro. RESPECT.”<br><br>You discovered the <b>Plate Coin 🏋️</b> — it lands like a truck and blasts nearby coins into the chain. The gym now reps out <b>candy AND Plate Coins</b>. Locker-room change: " + pc + "<br><br>The cul-de-sac is <b>YOURS</b>.",
+    showMsg("💪", "GYM CONQUERED! 🏳️", "“Respect, little bro. RESPECT.”<br><br>He tosses you his <b>GYM BAG 🏋️</b> — it holds <b>" + BAGS[2].cap + "</b> candy.<br><br>You discovered the <b>Plate Coin 🏋️</b> — it lands like a truck and blasts nearby coins into the chain. The gym now reps out <b>candy AND Plate Coins</b>. Locker-room change: " + pc + "<br><br>The cul-de-sac is <b>YOURS</b>.",
       "BACK TO THE MAP", goMap);
   }
 }
 
 function floorCleared() {
+  G.busy = true;
+  linger(floorClearedNow);
+}
+function floorClearedNow() {
   G.busy = true;
   const drops = dropCoins(CFG.coinDropsPerFloor);
   const floors = houseFloors();
@@ -2246,7 +2346,7 @@ function floorCleared() {
 function runFailed(why) {
   G.busy = true;
   G.runCandy = 0;
-  showMsg("💀", "RUN OVER", why + "<br><br>Run candy is gone. The bank is safe. Broken coins stay broken — check your bag.", "BACK TO THE MAP", goMap);
+  linger(() => showMsg("💀", "RUN OVER", why + "<br><br>Run candy is gone. The bank is safe. Broken coins stay broken — check your bag.", "BACK TO THE MAP", goMap));
 }
 
 function giveUp() {
@@ -2703,9 +2803,15 @@ const DEV = {
     log("Dev: +1 " + ITEMS[id].name + " " + ITEMS[id].icon + (G.mode === "map" ? " (pockets empty out on the map, though)" : ""));
   },
   candy() {
-    if (G.mode === "map") { SAVE.bank += 100; persist(); updateEcon(); }
+    // dev candy pours straight in — it deliberately ignores the bag cap
+    if (G.mode === "map") { SAVE.bank += 100; persist(); updateEcon(); updateHUD(); }
     else { G.floorCandy += 100; G.runCandy += 100; updateHUD(); }
-    log("Dev: +100 candy.");
+    log("Dev: +100 candy (ignores the bag).");
+  },
+  bagUp() {
+    SAVE.bagLevel = Math.min((SAVE.bagLevel || 0) + 1, BAGS.length - 1);
+    persist(); updateEcon(); updateHUD();
+    log("Dev: bag upgraded — " + bagInfo().icon + " " + bagInfo().name + " (holds " + bagCap() + ").");
   },
   coins() {
     for (const t of Object.keys(SAVE.coinInv)) SAVE.coinInv[t] += 3;
@@ -2792,7 +2898,8 @@ function econFloat(propKey, text) {
   setTimeout(() => f.remove(), 1300);
 }
 function updateEcon() {
-  document.getElementById("bankBig").textContent = SAVE.bank + " 🍬";
+  document.getElementById("bankBig").innerHTML = SAVE.bank + " / " + bagCap() + " 🍬" +
+    "<div style='font-size:13px;opacity:.7'>" + bagInfo().icon + " " + bagInfo().name + "</div>";
   let rate = 0;
   const list = document.getElementById("propList");
   list.innerHTML = "";
@@ -2835,7 +2942,7 @@ function updateSidebarCards() {
     if (id) {
       const c = CARDS[id];
       const tip = (c.name + " " + c.suit + " — " + c.desc).replace(/"/g, "");
-      html += "<div class='eqCard' data-tip=\"" + tip + "\" title=\"" + tip + "\">" +
+      html += "<div class='eqCard' data-card='" + id + "' data-tip=\"" + tip + "\" title=\"" + tip + "\">" +
         "<div class='ei'>" + c.icon + "</div>" + c.name + "</div>";
     } else {
       html += "<div class='eqCard empty'>+</div>";
@@ -3137,8 +3244,8 @@ function updateHUD() {
   if (G.mode === "map") {
     fi.textContent = G.mapPage === 0 ? "The Playground" : "The Neighborhood";
     turns.textContent = "";
-    document.getElementById("candyline").innerHTML = "Bank: " + SAVE.bank + " 🍬";
-    document.getElementById("candybar").style.width = "100%";
+    document.getElementById("candyline").innerHTML = "Bank: " + SAVE.bank + " / " + bagCap() + " 🍬 " + bagInfo().icon;
+    document.getElementById("candybar").style.width = clamp(SAVE.bank / bagCap() * 100, 0, 100) + "%";
   } else if (G.mode === "duel") {
     fi.textContent = "VS " + (G.duel ? G.duel.opp.name : "") + " — " + G.boardTitle;
     turns.textContent = "Fill your bar first! (" + (SAVE.duelDiff || "med") + ")";
@@ -3232,6 +3339,13 @@ window.addEventListener("pointermove", e => {
   G.mouse.x = p.x; G.mouse.y = p.y; G.mouseOnCanvas = true;
   e.preventDefault();
 });
+// The bail-out zone: drag WAY off the board and the shot is waved off on
+// release (the pool-game convention — releasing in a dead zone cancels; think
+// 8 Ball Pool's zero-power release or a slingshot dragged back to its frame).
+function inCancelZone(p) {
+  const M = 70;
+  return p.x < B.x - M || p.x > B.x + B.w + M || p.y < B.y - M || p.y > B.y + B.h + M;
+}
 // Lift to fire the grabbed coin along the previewed line.
 function endDrag(fire, e) {
   if (!G.dragging) return;
@@ -3239,6 +3353,12 @@ function endDrag(fire, e) {
   G.dragging = false; G.dragCoin = null; G.mouseOnCanvas = false;
   if (!fire || !c || !canGrab()) return;
   if (c.broken || c.gone || inFlight(c)) return;
+  // dragged far off the board → never mind. No flip, no turn spent.
+  if (lastPointerType !== "mouse" && inCancelZone(G.mouse)) {
+    popup(c.x, c.y - 24, "waved off ✋", "#5b6f9c", true);
+    log("Shot cancelled — drag far off the board any time you want to bail out.");
+    return;
+  }
   if (G.trickState === "aim" && G.trickTarget) {     // trick: this flip is judged on landing
     G.trickShot = { target: G.trickTarget, level: G.trickLevel };
     G.trickShotHit = false; G.trickState = null; updateTrickUI();
@@ -3841,6 +3961,17 @@ function drawTool() {
   // glow tells you which zone your press is in: the coin's MIDDLE lights up warm
   // for an inner "pop", the OUTER EDGE lights cool-blue for an outer "drive".
   if (arm) drawZoneGlow(arm, aimInfo(arm, G.mouse).zone);
+  // dragging into the bail-out zone → big clear "release to cancel" banner
+  if (G.dragging && lastPointerType !== "mouse" && inCancelZone(G.mouse)) {
+    const bx2 = boardCenter().x;
+    ctx.save();
+    ctx.fillStyle = "rgba(58,45,31,.88)";
+    ctx.fillRect(bx2 - 190, B.y + 16, 380, 46);
+    ctx.strokeStyle = "#fff8e8"; ctx.lineWidth = 2; ctx.strokeRect(bx2 - 190, B.y + 16, 380, 46);
+    ctx.fillStyle = "#fff8e8"; ctx.font = "bold 22px 'Trebuchet MS', Verdana, sans-serif"; ctx.textAlign = "center";
+    ctx.fillText("✋ RELEASE TO CANCEL", bx2, B.y + 47);
+    ctx.restore();
+  }
   // ON TOUCH THE FINGER IS THE STRIKER — no disc on screen. The glow, armed
   // marks, and the grabbed coin's own grow/glow carry all the feedback.
   if (lastPointerType !== "mouse") return;
