@@ -1054,9 +1054,9 @@ const TYPES = {
             desc: "Unlimited supply. Never breaks." },
   split:  { icon: "🍊", color: "#ef5a1e", bp: 2, name: "Split", r: 17,
             desc: "Breaks into two Basic Coins (each may come up GOLDEN)." },
-  heavy:  { icon: "🪨", color: "#9aa4ad", bp: 3, name: "Heavy", ticks: 2, r: 24, distBonus: 60, threshold: 0.8,
-            desc: "Flies farther, hits harder — a big pop centre, and it wears out twice as fast." },
-  bomb:   { icon: "💣", color: "#2f2b33", ring: "#ff4438", bp: 2, name: "Bomb", r: 21,
+  heavy:  { icon: "🪨", color: "#9aa4ad", bp: 3, name: "Heavy", ticks: 2, r: 18, distBonus: 60, threshold: 0.8, grinder: true,
+            desc: "Flies farther, hits harder — and GRINDS: coins that land on the rock take extra wear." },
+  bomb:   { icon: "💣", color: "#2f2b33", ring: "#ff4438", bp: 2, name: "Bomb", r: 16,
             desc: "On breaking, blasts every nearby coin into a chain." },
   glass:  { icon: "💎", color: "#8fd6ea", bp: 1, name: "Glass", mult: 2, noGrace: true, r: 11,
             desc: "Scores DOUBLE. Shatters on its very first scoring flip." },
@@ -3736,30 +3736,31 @@ function drawCoin(c, i, hov) {
     ctx.beginPath(); ctx.arc(0,  3, c.r, 0, Math.PI); ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.restore(); return;
   }
-  if (c.owner === "player") { ctx.beginPath(); ctx.arc(0, 0, c.r + 4, 0, 7); ctx.strokeStyle = "#4a7fb5"; ctx.lineWidth = 2; ctx.setLineDash([4, 4]); ctx.stroke(); ctx.setLineDash([]); }
-  ctx.beginPath(); ctx.arc(0, 0, c.r, 0, 7);
-  ctx.fillStyle = c.golden ? "#ffd700" : T.color; ctx.fill();
-  // ring shows the coin's current point value: High (ink), Med (purple), Low (red)
+  // THE COIN IS THE ICON. No filled disc, no stacked rings — a bold full-size
+  // emoji with one thin circle marking the clickable radius. Identity lives in
+  // the image itself; durability lives in the crack; golden gets its shine.
   const valColors = ["#3a2d1f", "#8756b8", "#b8452f"];
-  ctx.lineWidth = 3; ctx.strokeStyle = valColors[c.valTier]; ctx.stroke();
-  // accent rim: a bold bright ring just outside the coin, so a deliberately
-  // dark type (the bomb) stays unmissable against the felt. Skipped for golden
-  // (its own halo, below). Optional per-type via TYPES[...].ring.
-  if (T.ring && !c.golden) { ctx.beginPath(); ctx.arc(0, 0, c.r + 2.5, 0, 7); ctx.strokeStyle = T.ring; ctx.lineWidth = 2.5; ctx.stroke(); }
-  if (c.golden) { ctx.beginPath(); ctx.arc(0, 0, c.r + 7, 0, 7); ctx.strokeStyle = "#ffd70088"; ctx.lineWidth = 3; ctx.stroke(); }
-  // contact-split ring: press INSIDE it = short pop, OUTSIDE = long drive.
-  // The inner disc gets its OWN lighter shade + a bold ring, so the pop/drive
-  // split reads at a glance. It moves per coin (the rock's pop centre is
-  // bigger, 0.8 vs 0.65). The icon fills the inner disc exactly.
-  const th = T.threshold || CFG.shot.threshold;
-  ctx.beginPath(); ctx.arc(0, 0, c.r * th, 0, 7);
-  ctx.fillStyle = c.golden ? "#fff2b0" : "rgba(255,255,255,.45)"; ctx.fill();
-  ctx.lineWidth = 2.6; ctx.strokeStyle = "#2a2417"; ctx.stroke();
+  // grabbed coin (touch drag): glow + grow under the finger
+  if (G.dragCoin === c) {
+    ctx.scale(1.16, 1.16);
+    ctx.beginPath(); ctx.arc(0, 0, c.r * 1.45, 0, 7);
+    ctx.fillStyle = "rgba(242,209,92,.30)"; ctx.fill();
+    ctx.beginPath(); ctx.arc(0, 0, c.r * 1.18, 0, 7);
+    ctx.fillStyle = "rgba(242,209,92,.35)"; ctx.fill();
+  }
+  if (c.golden) {
+    // a golden strike still reads as GOLD: filled gold disc + halo
+    ctx.beginPath(); ctx.arc(0, 0, c.r, 0, 7); ctx.fillStyle = "#ffd700"; ctx.fill();
+    ctx.beginPath(); ctx.arc(0, 0, c.r + 7, 0, 7); ctx.strokeStyle = "#ffd70088"; ctx.lineWidth = 3; ctx.stroke();
+  }
+  // the thin click circle — the coin's true tappable edge
+  ctx.beginPath(); ctx.arc(0, 0, c.r, 0, 7);
+  ctx.lineWidth = 1.8; ctx.strokeStyle = "rgba(58,45,31,.85)"; ctx.stroke();
   if (c.type === "crumb") {
     // A broken-off cookie CHUNK, not the whole 🍪 — an irregular chip-studded
     // wedge so a crumb reads as a bit of cookie at a glance, distinct from the
     // Cookie coin it fell off of.
-    const s = c.r * th;
+    const s = c.r * 0.85;
     ctx.fillStyle = "#a5702f";
     ctx.beginPath();
     ctx.moveTo(-s * 0.92, -s * 0.18);
@@ -3774,7 +3775,8 @@ function drawCoin(c, i, hov) {
       ctx.beginPath(); ctx.arc(d[0] * s, d[1] * s, s * 0.15, 0, 7); ctx.fill();
     });
   } else {
-    ctx.font = Math.round(c.r * th * 1.7) + "px serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    // BOLD, full-size icon — the image IS the coin, filling the click circle
+    ctx.font = Math.round(c.r * 1.78) + "px serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.fillText(T.icon, 0, 1);
   }
   ctx.textBaseline = "alphabetic";
@@ -3786,8 +3788,8 @@ function drawCoin(c, i, hov) {
     ctx.lineWidth = 2; ctx.strokeStyle = "#000"; ctx.stroke();
   }
   if (c.valTier > 0) {
-    ctx.font = "bold 9px 'Trebuchet MS', Verdana, sans-serif"; ctx.fillStyle = valColors[c.valTier];
-    ctx.fillText(c.valTier === 1 ? "M" : "L", c.r + 7, -c.r + 4);
+    ctx.font = "bold 12px 'Trebuchet MS', Verdana, sans-serif"; ctx.fillStyle = valColors[c.valTier];
+    ctx.fillText(c.valTier === 1 ? "M" : "L", c.r + 8, -c.r + 4);
   }
   // about to break → a little jagged crack runs through the middle
   const remaining = isFinite(c.bp) ? c.bp - c.wear : Infinity;
@@ -3839,7 +3841,10 @@ function drawTool() {
   // glow tells you which zone your press is in: the coin's MIDDLE lights up warm
   // for an inner "pop", the OUTER EDGE lights cool-blue for an outer "drive".
   if (arm) drawZoneGlow(arm, aimInfo(arm, G.mouse).zone);
-  // the striker itself: one solid colour, dark outline — reads as a large coin
+  // ON TOUCH THE FINGER IS THE STRIKER — no disc on screen. The glow, armed
+  // marks, and the grabbed coin's own grow/glow carry all the feedback.
+  if (lastPointerType !== "mouse") return;
+  // the striker itself (desktop only): one solid colour disc on the cursor
   const r = CFG.toolRadius;
   ctx.beginPath(); ctx.arc(G.mouse.x, G.mouse.y, r, 0, 7);
   ctx.fillStyle = "#5b6f9c"; ctx.fill();
