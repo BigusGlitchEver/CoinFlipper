@@ -53,34 +53,36 @@
   .barFill.boss{background:repeating-linear-gradient(45deg,#b8524a,#b8524a 10px,#cc6459 10px,#cc6459 20px);}
   .barLbl{position:absolute; inset:0; text-align:center; font-weight:bold; color:#3a2d1f;
     text-shadow:0 1px 0 #fff8; font-size:13px; line-height:24px;}
+  /* Sidebars are WIDE and text is BIG on purpose: the whole game scales down
+     to fit a phone, so every panel must earn its readability at ~60% size. */
   #wrap{display:flex; gap:10px; align-items:flex-start;}
   #sidebar{
-    width:236px; background:var(--paper); border:3px solid var(--ink); border-radius:12px;
-    padding:9px; display:flex; flex-direction:column; gap:6px;
+    width:300px; background:var(--paper); border:3px solid var(--ink); border-radius:12px;
+    padding:11px; display:flex; flex-direction:column; gap:7px;
   }
-  #sidebar h1{font-size:18px; transform:rotate(-2deg);}
-  .box{border:2px dashed var(--ink); border-radius:8px; padding:6px 7px;}
-  .box .lbl{font-size:11px; letter-spacing:1px; opacity:.7;}
-  #floorinfo{font-size:15px; font-weight:bold;}
-  #candyline{font-size:15px;}
+  #sidebar h1{font-size:23px; transform:rotate(-2deg);}
+  .box{border:2px dashed var(--ink); border-radius:8px; padding:7px 9px;}
+  .box .lbl{font-size:13px; letter-spacing:1px; opacity:.7;}
+  #floorinfo{font-size:19px; font-weight:bold;}
+  #candyline{font-size:19px;}
   #candybarwrap{height:16px; border:2px solid var(--ink); border-radius:6px; background:#fff; overflow:hidden; margin-top:4px;}
   #candybar{height:100%; width:0%; background:repeating-linear-gradient(45deg,#e88bc4,#e88bc4 8px,#f7b3dd 8px,#f7b3dd 16px); transition:width .3s;}
-  #chain{font-size:30px; font-weight:bold; text-align:center; color:#b8452f; transition:transform .15s;}
+  #chain{font-size:36px; font-weight:bold; text-align:center; color:#b8452f; transition:transform .15s;}
   #chain.pop{transform:scale(1.35) rotate(-4deg);}
-  #pips{display:flex; gap:6px; justify-content:center; margin-top:4px;}
-  .pip{width:16px;height:16px;border:2px solid var(--ink);border-radius:50%;background:#fff;}
+  #pips{display:flex; gap:7px; justify-content:center; margin-top:4px;}
+  .pip{width:19px;height:19px;border:2px solid var(--ink);border-radius:50%;background:#fff;}
   .pip.on{background:#f2a33c;}
-  #streakmsg{text-align:center; font-size:13px; font-weight:bold; color:#b8452f; min-height:18px;}
-  #turns{font-size:15px;}
-  #log{font-size:12px; min-height:32px; line-height:1.2;}
+  #streakmsg{text-align:center; font-size:16px; font-weight:bold; color:#b8452f; min-height:20px;}
+  #turns{font-size:19px;}
+  #log{font-size:16px; min-height:40px; line-height:1.25;}
   #giveupBtn, #pauseBtn{
-    display:none; font-family:inherit; font-size:13px; font-weight:bold; padding:5px 10px;
+    display:none; font-family:inherit; font-size:16px; font-weight:bold; padding:6px 10px;
     background:#e8e0cd; border:2px solid var(--ink); border-radius:8px; cursor:pointer;
   }
   #pauseBtn:hover{background:var(--yellow);}
   .chipRow{display:flex; gap:6px;}
   .chip{
-    flex:1; font-family:inherit; font-size:13px; font-weight:bold; padding:6px 4px;
+    flex:1; font-family:inherit; font-size:16px; font-weight:bold; padding:7px 5px;
     background:#fff8e8; border:2px solid var(--ink); border-radius:8px; cursor:pointer;
   }
   .chip:hover{background:var(--yellow);}
@@ -89,17 +91,17 @@
 
   /* ---- income panel (map only) ---- */
   #econ{
-    width:230px; background:var(--paper); border:3px solid var(--ink); border-radius:12px;
-    padding:12px; display:none; flex-direction:column; gap:8px;
+    width:295px; background:var(--paper); border:3px solid var(--ink); border-radius:12px;
+    padding:13px; display:none; flex-direction:column; gap:9px;
   }
-  #econ h2{font-size:16px; transform:rotate(1.5deg);}
-  #bankBig{font-size:30px; font-weight:bold; text-align:center;}
-  #bankRate{font-size:12px; text-align:center; opacity:.7; margin-top:-4px;}
-  .prop{border:2px solid var(--ink); border-radius:8px; padding:6px 8px; background:#fff8e8; position:relative; overflow:hidden;}
-  .prop .pname{font-weight:bold; font-size:13px;}
-  .prop .prate{font-size:11px; opacity:.75;}
+  #econ h2{font-size:20px; transform:rotate(1.5deg);}
+  #bankBig{font-size:34px; font-weight:bold; text-align:center;}
+  #bankRate{font-size:14px; text-align:center; opacity:.7; margin-top:-4px;}
+  .prop{border:2px solid var(--ink); border-radius:8px; padding:7px 9px; background:#fff8e8; position:relative; overflow:hidden;}
+  .prop .pname{font-weight:bold; font-size:16px;}
+  .prop .prate{font-size:13px; opacity:.75;}
   .prop.off{opacity:.45; border-style:dashed;}
-  .floater{position:absolute; right:8px; top:6px; font-weight:bold; color:#2e8b57; font-size:13px; animation:floatup 1.2s forwards;}
+  .floater{position:absolute; right:8px; top:6px; font-weight:bold; color:#2e8b57; font-size:15px; animation:floatup 1.2s forwards;}
   @keyframes floatup{ from{opacity:1; transform:translateY(0);} to{opacity:0; transform:translateY(-18px);} }
 
   /* ---- dev toolbox (bottom right) ---- */
@@ -136,8 +138,8 @@
     max-width:560px; text-align:center; transform:rotate(-1deg); box-shadow:6px 6px 0 #0004;
   }
   .card .speaker{font-size:52px;}
-  .card h2{font-size:28px; margin-bottom:10px;}
-  .card p{font-size:15px; margin-bottom:10px; line-height:1.4;}
+  .card h2{font-size:30px; margin-bottom:10px;}
+  .card p{font-size:17px; margin-bottom:10px; line-height:1.4;}
   .card button{
     font-family:inherit; font-size:17px; font-weight:bold; padding:8px 22px; margin:4px;
     background:var(--yellow); border:3px solid var(--ink); border-radius:10px; cursor:pointer;
@@ -159,11 +161,11 @@
     display:flex; align-items:center; gap:10px; border:2px solid var(--ink); border-radius:10px;
     background:#fff8e8; padding:8px 10px; margin-bottom:8px;
   }
-  .mrow .micon{font-size:28px; width:38px; text-align:center;}
+  .mrow .micon{font-size:30px; width:40px; text-align:center;}
   .mrow .mmain{flex:1;}
-  .mrow .mname{font-weight:bold; font-size:15px;}
-  .mrow .mdesc{font-size:12px; opacity:.8; line-height:1.25;}
-  .mrow .mside{text-align:right; font-size:13px; font-weight:bold; white-space:nowrap;}
+  .mrow .mname{font-weight:bold; font-size:17px;}
+  .mrow .mdesc{font-size:14px; opacity:.8; line-height:1.25;}
+  .mrow .mside{text-align:right; font-size:15px; font-weight:bold; white-space:nowrap;}
   .mrow button, .shopItem button{
     font-family:inherit; font-weight:bold; font-size:15px; border:2px solid var(--ink);
     border-radius:8px; background:var(--yellow); cursor:pointer; padding:3px 10px; margin:0 2px;
@@ -242,53 +244,62 @@
   .cardBuy:disabled{opacity:.4; cursor:default; box-shadow:none;}
 
   /* ---- right-side run column: setup panel + floor vignette ---- */
-  #runcol{width:230px; display:none; flex-direction:column; gap:10px;}
+  #runcol{width:295px; display:none; flex-direction:column; gap:10px;}
   #runside{
     background:var(--paper); border:3px solid var(--ink); border-radius:12px;
-    padding:12px; display:flex; flex-direction:column; gap:10px;
+    padding:13px; display:flex; flex-direction:column; gap:10px;
   }
   #vignette{
     background:var(--paper); border:3px solid var(--ink); border-radius:12px;
     padding:10px; text-align:center;
   }
   #vignette canvas{border:2px dashed var(--ink); border-radius:8px; background:#fdf6e3; display:block; margin:0 auto;}
-  #vtitle{font-size:11px; opacity:.7; margin-top:5px; font-weight:bold;}
-  #runside h2{font-size:16px; transform:rotate(-1.5deg);}
-  #equipCards{display:flex; gap:6px; flex-wrap:wrap; margin-top:4px;}
+  #vtitle{font-size:13px; opacity:.7; margin-top:5px; font-weight:bold;}
+  #runside h2{font-size:20px; transform:rotate(-1.5deg);}
+  #equipCards{display:flex; gap:7px; flex-wrap:wrap; margin-top:4px;}
   .eqCard{
-    width:46px; height:62px; border:2px solid var(--ink); border-radius:7px;
+    width:60px; height:80px; border:2px solid var(--ink); border-radius:7px;
     background:linear-gradient(160deg,#ffffff,#f0e4c8); box-shadow:2px 2px 0 #0003;
     display:flex; flex-direction:column; align-items:center; justify-content:center;
-    font-size:8.5px; text-align:center; line-height:1.05; padding:2px; overflow:hidden;
+    font-size:11px; text-align:center; line-height:1.05; padding:2px; overflow:hidden;
   }
-  .eqCard .ei{font-size:20px; line-height:1;}
-  .eqCard.empty{opacity:.4; border-style:dashed; background:none; box-shadow:none; font-size:16px;}
+  .eqCard .ei{font-size:26px; line-height:1;}
+  .eqCard.empty{opacity:.4; border-style:dashed; background:none; box-shadow:none; font-size:20px;}
+  /* a card visibly DOING something: flash + kick when it boosts a score */
+  @keyframes cardZap{
+    0%{transform:scale(1) rotate(0); box-shadow:2px 2px 0 #0003;}
+    30%{transform:scale(1.35) rotate(-8deg); box-shadow:0 0 0 4px var(--yellow), 0 0 22px 8px #f2a33c;}
+    60%{transform:scale(1.12) rotate(5deg); box-shadow:0 0 0 3px var(--yellow), 0 0 14px 5px #f2a33c;}
+    100%{transform:scale(1) rotate(0); box-shadow:2px 2px 0 #0003;}
+  }
+  .eqCard.zap{animation:cardZap .55s ease; z-index:5;}
   /* pocket tricks — one-use schoolyard treasures */
-  #pocketSlots{display:flex; gap:8px; margin-top:4px;}
+  #pocketSlots{display:flex; gap:9px; margin-top:4px;}
   .pkSlot{
-    width:56px; height:56px; border:2px solid var(--ink); border-radius:9px;
+    width:70px; height:70px; border:2px solid var(--ink); border-radius:9px;
     background:#fff8e8; box-shadow:2px 2px 0 #0003; cursor:pointer;
     display:flex; flex-direction:column; align-items:center; justify-content:center;
-    font-size:8.5px; font-weight:bold; text-align:center; line-height:1.05; overflow:hidden;
+    font-size:11px; font-weight:bold; text-align:center; line-height:1.05; overflow:hidden;
   }
-  .pkSlot .pi{font-size:22px; line-height:1.15;}
+  .pkSlot .pi{font-size:28px; line-height:1.15;}
   .pkSlot.armed{outline:3px solid #f2a33c; background:var(--yellow);}
-  .pkSlot.empty{opacity:.4; border-style:dashed; background:none; box-shadow:none; cursor:default; font-size:15px;}
-  #coinLoadout{display:flex; gap:9px; flex-wrap:wrap; margin-top:4px;}
-  .ldCoin{width:34px; text-align:center;}
+  .pkSlot.empty{opacity:.4; border-style:dashed; background:none; box-shadow:none; cursor:default; font-size:19px;}
+  #coinLoadout{display:flex; gap:10px; flex-wrap:wrap; margin-top:4px;}
+  .ldCoin{width:46px; text-align:center;}
   .ldCoin .lc{
-    width:30px; height:30px; margin:0 auto; border-radius:50%; border:2px solid var(--ink);
-    font-size:15px; line-height:26px;
+    width:40px; height:40px; margin:0 auto; border-radius:50%; border:2px solid var(--ink);
+    font-size:21px; line-height:36px;
   }
   .ldCoin .lc.broke{background:#5a544c !important; opacity:.55;}
-  .ldCoin .lp{display:flex; gap:2px; justify-content:center; margin-top:3px; min-height:7px;}
-  .ldCoin .lp i{width:5px; height:5px; border-radius:50%; border:1px solid var(--ink); display:inline-block;}
+  .ldCoin .lp{display:flex; gap:3px; justify-content:center; margin-top:3px; min-height:10px;}
+  .ldCoin .lp i{width:9px; height:9px; border-radius:50%; border:1.5px solid var(--ink); display:inline-block;}
   .ldCoin .lp i.on{background:#f2a33c;}
-  /* a pip bursting away as a coin loses durability */
-  @keyframes pipPop{ 0%{transform:scale(1); opacity:1; background:#f2a33c;}
-                     45%{transform:scale(2.2); opacity:1; background:#fff;}
-                     100%{transform:scale(0); opacity:0; background:#fff;} }
-  .ldCoin .lp i.popping{ animation:pipPop .42s ease forwards; }
+  /* a pip BURSTING away as a coin loses durability — big, bright, unmissable */
+  @keyframes pipPop{ 0%{transform:scale(1); opacity:1; background:#f2a33c; box-shadow:none;}
+                     35%{transform:scale(3.4); opacity:1; background:#fff; box-shadow:0 0 12px 6px #ff5a1a;}
+                     70%{transform:scale(2.2); opacity:.9; background:#ff5a1a; box-shadow:0 0 8px 3px #ff5a1a;}
+                     100%{transform:scale(0); opacity:0; background:#fff; box-shadow:none;} }
+  .ldCoin .lp i.popping{ animation:pipPop .6s ease forwards; z-index:5; position:relative; }
   /* the coin token: glow when the striker hovers its coin, jolt when a pip pops */
   .ldCoin .lc{transition:box-shadow .12s ease, transform .12s ease;}
   .ldCoin.shine .lc{box-shadow:0 0 0 3px var(--yellow), 0 0 14px 5px #f2d15c; transform:scale(1.15);}
@@ -299,8 +310,8 @@
   .equipTile{cursor:pointer;}
   .equipTile.equipOn{outline:4px solid #2aa8d8; box-shadow:0 0 0 2px #fff, 3px 4px 0 #0004;}
   /* instant hover tooltip for the right-side coins / cards / pocket tricks */
-  #tip{position:fixed; z-index:60; max-width:240px; background:#3a2d1f; color:#fff8e8;
-    border:2px solid #000; border-radius:8px; padding:6px 9px; font-size:12px; line-height:1.35;
+  #tip{position:fixed; z-index:60; max-width:260px; background:#3a2d1f; color:#fff8e8;
+    border:2px solid #000; border-radius:8px; padding:7px 10px; font-size:14px; line-height:1.35;
     pointer-events:none; box-shadow:2px 3px 0 #0006; display:none;}
   #tip b{color:var(--yellow);}
 
@@ -309,6 +320,31 @@
   .card{ max-width:min(560px, 94vw); }
   #menuCard{ max-width:min(680px, 94vw); }
   .card, #menuCard{ max-height:min(88vh, 88dvh); overflow-y:auto; }
+  /* Short screens (landscape phones): shrink the card's chrome so the MESSAGE
+     always fits without scrolling — padding and type give way, content doesn't. */
+  @media (max-height: 520px){
+    .card{ padding:12px 18px; }
+    .card .speaker{ font-size:30px; }
+    .card h2{ font-size:19px; margin-bottom:5px; }
+    .card p{ font-size:12.5px; margin-bottom:6px; line-height:1.3; }
+    .card button{ font-size:14px; padding:6px 14px; margin:3px; }
+  }
+  /* menu footer stays pinned and OPAQUE so shop BUY buttons can never sit on
+     top of the LEAVE button; content scrolls underneath it instead. */
+  #menuFoot{
+    position:sticky; bottom:-1px; background:var(--paper); z-index:6;
+    padding:10px 0 4px; margin-top:12px; border-top:3px solid var(--ink);
+  }
+  /* hold-to-peek: hide the card so the player can study the board behind it */
+  #peekBtn{
+    position:absolute; top:-14px; right:-14px; width:44px; height:44px; border-radius:50%;
+    border:3px solid var(--ink); background:var(--paper); font-size:20px; cursor:pointer;
+    box-shadow:2px 2px 0 #0006; z-index:7;
+  }
+  .overlay.peeking{ background:transparent !important; }
+  .overlay.peeking .card > *:not(#peekBtn){ visibility:hidden; }
+  .overlay.peeking .card{ background:transparent; border-color:transparent; box-shadow:none; }
+  .overlay.peeking #peekBtn{ background:var(--yellow); }
 
   /* ---- landscape hint: the game is landscape, so a narrow portrait phone gets
      a "turn sideways" screen. A browser page can't force rotation (true lock
@@ -571,7 +607,8 @@
 <div id="tip"></div>
 
 <div class="overlay hidden" id="msgOverlay">
-  <div class="card">
+  <div class="card" style="position:relative">
+    <button id="peekBtn" title="Hold to see the board">👀</button>
     <div class="speaker" id="msgFace"></div>
     <h2 id="msgTitle"></h2>
     <p id="msgBody"></p>
@@ -2364,6 +2401,15 @@ function showMsg2(face, title, body, btn1, cb1, btn2, cb2) {
   b2.classList.remove("hidden");
 }
 function closeMsg() { document.getElementById("msgOverlay").classList.add("hidden"); }
+// Hold the 👀 button to hide the message card and study the board behind it —
+// the answer to "the results screen popped up before I saw what happened".
+(function () {
+  const ov = document.getElementById("msgOverlay"), b = document.getElementById("peekBtn");
+  if (!ov || !b) return;
+  b.addEventListener("pointerdown", e => { ov.classList.add("peeking"); e.preventDefault(); e.stopPropagation(); });
+  window.addEventListener("pointerup", () => ov.classList.remove("peeking"));
+  window.addEventListener("pointercancel", () => ov.classList.remove("peeking"));
+})();
 function closeMenu() { document.getElementById("menuOverlay").classList.add("hidden"); }
 
 /* ---------------- Menus ---------------- */
