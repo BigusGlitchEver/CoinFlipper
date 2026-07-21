@@ -1122,8 +1122,11 @@ const SPECIAL_CARD_PRICE = { highRoller: 55, chainGang: 50, reinforced: 45, mida
 let SAVE;
 function defaultSave() {
   return { introSeen:false, pg1:false, pg2:false, pgBoss:false, grandma:false, cat:false, jock:false,
+           lemon:false, dog:false, twins:false, street2:false,
            bank:0, cards:[], last:Date.now(), prodAcc:{}, duelDiff:"med",
-           coinInv: { split:2, heavy:2, bomb:1, glass:1, lucky:1, slide:0, cookie:0, yarn:0, plate:0 } };
+           coinUps:{}, propUps:{},
+           coinInv: { split:2, heavy:2, bomb:1, glass:1, lucky:1, slide:0, cookie:0, yarn:0, plate:0,
+                      lemon:0, bone:0, star:0 } };
 }
 function loadSave() {
   try {
@@ -1131,8 +1134,11 @@ function loadSave() {
     if (s && typeof s.bank === "number") {
       if (!s.coinInv) s.coinInv = defaultSave().coinInv;
       if (!s.duelDiff) s.duelDiff = "med";
-      for (const k of ["cookie","yarn","plate"]) if (s.coinInv[k] === undefined) s.coinInv[k] = 0;
+      for (const k of ["cookie","yarn","plate","lemon","bone","star"]) if (s.coinInv[k] === undefined) s.coinInv[k] = 0;
       if (typeof s.slideCoins === "number") { s.coinInv.slide = (s.coinInv.slide||0) + s.slideCoins; delete s.slideCoins; }
+      if (!s.coinUps) s.coinUps = {};
+      if (!s.propUps) s.propUps = {};
+      for (const k of ["lemon","dog","twins","street2"]) if (s[k] === undefined) s[k] = false;
       return s;
     }
   } catch(e){}
@@ -1156,6 +1162,94 @@ if (SAVE.bagLevel === undefined) {
   // migrate older saves: credit bags already earned by past conquests
   SAVE.bagLevel = (SAVE.pgBoss ? 1 : 0) + (SAVE.jock ? 1 : 0);
 }
+/* ---- THE WRENCH KID — upgrades, Bloons-style. ----
+   Every block has that one kid who tinkers. He sits on every map page except
+   the tutorial playground and sells two kinds of work, paid from your BANK
+   (that's the point: the bag cap keeps you hungry, he keeps you spending):
+   - HOUSE upgrades: faster production batches, bigger hoppers.
+   - COIN upgrades: a per-coin track. Only the next TWO tiers are readable;
+     the rest are blacked out until you get there. Prices climb every tier. */
+const PROP_UPS = {
+  speed:  { name: "Faster batches", icon: "⏩", max: 3, cost: l => Math.round(60 * Math.pow(2.5, l)),
+            eff: "−20% production time per tier" },
+  hopper: { name: "Bigger hopper",  icon: "🧺", max: 3, cost: l => Math.round(40 * Math.pow(2.5, l)),
+            eff: "+3 hopper slots per tier" },
+};
+function propUp(key, kind) { return (SAVE.propUps && SAVE.propUps[key] && SAVE.propUps[key][kind]) || 0; }
+function propSpeedFactor(key) { return Math.pow(0.8, propUp(key, "speed")); }
+function propHopperCap(key) { return HOPPER_CYCLES + 3 * propUp(key, "hopper"); }
+
+// Per-coin upgrade tracks. Tier effects use a tiny vocabulary the engine
+// wires up for real: {bp:+n} = extra durability, {mult:+x} = extra score.
+const COIN_UPS = {
+  basic:  { base: 20, track: [
+    { n: "Polished",       d: "+10% score",     e: { mult: 0.10 } },
+    { n: "Milled edge",    d: "+15% score",     e: { mult: 0.15 } },
+    { n: "Collector grade",d: "+25% score",     e: { mult: 0.25 } } ] },
+  split:  { base: 25, track: [
+    { n: "Thicker peel",   d: "+1 durability",  e: { bp: 1 } },
+    { n: "Juicier",        d: "+15% score",     e: { mult: 0.15 } },
+    { n: "Seedless",       d: "+1 durability",  e: { bp: 1 } },
+    { n: "Blood orange",   d: "+30% score",     e: { mult: 0.30 } } ] },
+  heavy:  { base: 30, track: [
+    { n: "Chipped smooth", d: "+15% score",     e: { mult: 0.15 } },
+    { n: "Granite core",   d: "+1 durability",  e: { bp: 1 } },
+    { n: "Polished slab",  d: "+25% score",     e: { mult: 0.25 } },
+    { n: "Meteorite",      d: "+1 durability",  e: { bp: 1 } } ] },
+  bomb:   { base: 35, track: [
+    { n: "Longer fuse",    d: "+1 durability",  e: { bp: 1 } },
+    { n: "Extra powder",   d: "+20% score",     e: { mult: 0.20 } },
+    { n: "Cherry bomb",    d: "+35% score",     e: { mult: 0.35 } } ] },
+  glass:  { base: 40, track: [
+    { n: "Tempered",       d: "+1 durability",  e: { bp: 1 } },
+    { n: "Crystal cut",    d: "+25% score",     e: { mult: 0.25 } },
+    { n: "Diamond dust",   d: "+40% score",     e: { mult: 0.40 } } ] },
+  lucky:  { base: 30, track: [
+    { n: "Four-leaf",      d: "+15% score",     e: { mult: 0.15 } },
+    { n: "Pressed flat",   d: "+1 durability",  e: { bp: 1 } },
+    { n: "Horseshoe charm",d: "+30% score",     e: { mult: 0.30 } } ] },
+  slide:  { base: 35, track: [
+    { n: "Waxed base",     d: "+15% score",     e: { mult: 0.15 } },
+    { n: "Steel rails",    d: "+1 durability",  e: { bp: 1 } },
+    { n: "Grease lightning",d: "+30% score",    e: { mult: 0.30 } } ] },
+  cookie: { base: 30, track: [
+    { n: "Double chip",    d: "+15% score",     e: { mult: 0.15 } },
+    { n: "Day-old (tough)",d: "+1 durability",  e: { bp: 1 } },
+    { n: "Grandma's secret",d: "+30% score",    e: { mult: 0.30 } } ] },
+  yarn:   { base: 40, track: [
+    { n: "Double knit",    d: "+1 durability",  e: { bp: 1 } },
+    { n: "Catnip scented", d: "+20% score",     e: { mult: 0.20 } },
+    { n: "Golden thread",  d: "+35% score",     e: { mult: 0.35 } } ] },
+  plate:  { base: 50, track: [
+    { n: "Rubber coat",    d: "+1 durability",  e: { bp: 1 } },
+    { n: "Competition grade",d: "+25% score",   e: { mult: 0.25 } },
+    { n: "Olympic",        d: "+40% score",     e: { mult: 0.40 } } ] },
+  lemon:  { base: 40, track: [
+    { n: "Extra sour",     d: "+20% score",     e: { mult: 0.20 } },
+    { n: "Thick rind",     d: "+1 durability",  e: { bp: 1 } },
+    { n: "Concentrate",    d: "+35% score",     e: { mult: 0.35 } } ] },
+  bone:   { base: 45, track: [
+    { n: "Meaty",          d: "+20% score",     e: { mult: 0.20 } },
+    { n: "Fossilized",     d: "+1 durability",  e: { bp: 1 } },
+    { n: "Dinosaur bone",  d: "+35% score",     e: { mult: 0.35 } } ] },
+  star:   { base: 50, track: [
+    { n: "Twinkle",        d: "+20% score",     e: { mult: 0.20 } },
+    { n: "Constellation",  d: "+1 durability",  e: { bp: 1 } },
+    { n: "Supernova",      d: "+40% score",     e: { mult: 0.40 } } ] },
+};
+function coinUpLvl(t) { return (SAVE.coinUps && SAVE.coinUps[t]) || 0; }
+function coinUpCost(t) { const u = COIN_UPS[t]; return u ? Math.round(u.base * Math.pow(2.2, coinUpLvl(t))) : 0; }
+function coinUpBP(t) {
+  const u = COIN_UPS[t]; if (!u) return 0;
+  let b = 0; for (let i = 0; i < coinUpLvl(t) && i < u.track.length; i++) b += u.track[i].e.bp || 0;
+  return b;
+}
+function coinUpMult(t) {
+  const u = COIN_UPS[t]; if (!u) return 1;
+  let m = 1; for (let i = 0; i < coinUpLvl(t) && i < u.track.length; i++) m *= 1 + (u.track[i].e.mult || 0);
+  return m;
+}
+
 function bagInfo() { return BAGS[Math.min(SAVE.bagLevel || 0, BAGS.length - 1)]; }
 function bagCap() { return bagInfo().cap; }
 // EVERY candy headed for the bank flows through here; overflow spills for good
@@ -1194,20 +1288,23 @@ function catchUp() {
   const dts = (now - SAVE.last) / 1000;
   for (const p of ownedProps()) {
     const acc = hopperOf(p.key);
-    const candyRoom = HOPPER_CYCLES - Math.round(acc.hc / p.candy);
+    const cap = propHopperCap(p.key);                 // Wrench Kid hopper tiers
+    const spd = propSpeedFactor(p.key);               // Wrench Kid speed tiers
+    const every = p.every * spd, coinEvery = (p.coinEvery || 60) * spd;
+    const candyRoom = cap - Math.round(acc.hc / p.candy);
     if (candyRoom > 0) {
       acc.c += dts;
-      const cycles = Math.min(Math.floor(acc.c / p.every), candyRoom);
-      if (cycles > 0) { acc.hc += cycles * p.candy; acc.c -= cycles * p.every; }
-      if (Math.round(acc.hc / p.candy) >= HOPPER_CYCLES) acc.c = 0;  // just filled: stall
-    } else acc.c = 0;                                                // full: hold at zero
+      const cycles = Math.min(Math.floor(acc.c / every), candyRoom);
+      if (cycles > 0) { acc.hc += cycles * p.candy; acc.c -= cycles * every; }
+      if (Math.round(acc.hc / p.candy) >= cap) acc.c = 0;   // just filled: stall
+    } else acc.c = 0;                                       // full: hold at zero
     if (p.coin) {
-      const coinRoom = HOPPER_CYCLES - acc.hk;
+      const coinRoom = cap - acc.hk;
       if (coinRoom > 0) {
         acc.k += dts;
-        const kc = Math.min(Math.floor(acc.k / p.coinEvery), coinRoom);
-        if (kc > 0) { acc.hk += kc; acc.k -= kc * p.coinEvery; }
-        if (acc.hk >= HOPPER_CYCLES) acc.k = 0;
+        const kc = Math.min(Math.floor(acc.k / coinEvery), coinRoom);
+        if (kc > 0) { acc.hk += kc; acc.k -= kc * coinEvery; }
+        if (acc.hk >= cap) acc.k = 0;
       } else acc.k = 0;
     }
   }
@@ -1236,6 +1333,8 @@ function collectProp(key) {
     acc.hk = 0;
   }
   if (took > 0 && sfx.ding2) sfx.ding2();
+  // full bag = spending time: the Wrench Kid is the pressure valve
+  if (SAVE.bank >= bagCap()) log(bagInfo().icon + " Bag's FULL. The 🔧 <b>Wrench Kid</b> takes candy off your hands — house and coin upgrades, on the map.");
   persist(); updateEcon(); updateHUD();
   return took;
 }
@@ -1244,7 +1343,7 @@ function hopperReady(key) {
   const acc = hopperOf(key);
   const p = CFG.production[key];
   return { candy: acc.hc, coins: acc.hk,
-           full: p ? Math.round(acc.hc / p.candy) >= HOPPER_CYCLES : false };
+           full: p ? Math.round(acc.hc / p.candy) >= propHopperCap(key) : false };
 }
 function discoveredTypes() {
   const t = ["split","heavy","bomb","glass","lucky"];
@@ -1308,6 +1407,8 @@ function makeCoin(type, owner, x, y) {
     graceUsed: false, crackAngle: rnd(0, Math.PI),
   };
   if (type === "lucky") c.bp = 1 + Math.floor(Math.random() * 4);
+  // Wrench Kid durability tiers stack on top of whatever the coin rolled
+  if (isFinite(c.bp)) c.bp += coinUpBP(type);
   return c;
 }
 // A coin type's base radius: a per-type toolbox override if set, else its
@@ -1734,6 +1835,7 @@ function scoreLanding(coin, isPlayerFlip, depth, bounced) {
     const cardHits = [];
     const addCard = (id, m) => { cardMult *= m; const c = CARDS[id]; if (c) { cardHits.push(c.icon || "🃏"); cardIds.push(id); } };
     if (TYPES[coin.type].mult) mult *= TYPES[coin.type].mult;
+    mult *= coinUpMult(coin.type);   // Wrench Kid score tiers
     // GOLD: a real golden coin, or a Midas proc — Jackpot doubles either.
     const goldX = CFG.goldenMult * (active("jackpot") ? 2 : 1);
     if (coin.golden) { mult *= goldX; coin.golden = false; popup(p.x, p.y - 22, active("jackpot") ? "JACKPOT!" : "GOLDEN!", "#c9911a", true); }
@@ -2828,6 +2930,84 @@ const MENU = {
     this.bikeShop();
   },
 
+  /* --- THE WRENCH KID: house + coin upgrades, paid from the bank --- */
+  tinker() {
+    let html = "<div class='shopScene'>🧑‍🔧🔧</div>";
+    // HOUSES: speed + hopper tiers for every owned property
+    const owned = ownedProps();
+    if (owned.length) {
+      html += "<div class='shopSection'>HOUSE UPGRADES</div>";
+      for (const p of owned) {
+        html += "<div class='mrow'><div class='micon'>🏠</div><div class='mmain'><div class='mname'>" + p.name + "</div><div class='mdesc'>";
+        for (const kind in PROP_UPS) {
+          const U = PROP_UPS[kind], lv = propUp(p.key, kind);
+          html += U.icon + " " + U.name + " <b>" + lv + "/" + U.max + "</b> — " + U.eff + "<br>";
+        }
+        html += "</div></div><div class='mside'>";
+        for (const kind in PROP_UPS) {
+          const U = PROP_UPS[kind], lv = propUp(p.key, kind);
+          if (lv >= U.max) { html += "<button disabled>" + U.icon + " MAX</button><br>"; }
+          else {
+            const cost = U.cost(lv);
+            html += "<button " + (SAVE.bank >= cost ? "" : "disabled ") +
+              "onclick='MENU.buyPropUp(\"" + p.key + "\",\"" + kind + "\")'>" + U.icon + " " + cost + " 🍬</button><br>";
+          }
+        }
+        html += "</div></div>";
+      }
+    }
+    // COINS: the track — done tiers checked, the next TWO readable (first
+    // buyable), everything past that blacked out. Bloons would be proud.
+    html += "<div class='shopSection'>COIN UPGRADES</div>";
+    const types = ["basic"].concat(discoveredTypes());
+    for (const t of types) {
+      const u = COIN_UPS[t]; if (!u) continue;
+      const lv = coinUpLvl(t);
+      html += "<div class='mrow'><div class='micon'>" + TYPES[t].icon + "</div><div class='mmain'>" +
+        "<div class='mname'>" + TYPES[t].name + " — tier " + lv + "/" + u.track.length + "</div><div class='mdesc'>";
+      for (let i = 0; i < u.track.length; i++) {
+        const tr = u.track[i];
+        if (i < lv)            html += "✓ <b>" + tr.n + "</b> — " + tr.d + "<br>";
+        else if (i < lv + 2)   html += (i === lv ? "▶ " : "· ") + "<b>" + tr.n + "</b> — " + tr.d + "<br>";
+        else                   html += "<span style='background:#3a2d1f;color:#3a2d1f;border-radius:3px'>&nbsp;███ ??? ███&nbsp;</span><br>";
+      }
+      html += "</div></div><div class='mside'>";
+      if (lv >= u.track.length) html += "<button disabled>MAX</button>";
+      else {
+        const cost = coinUpCost(t);
+        html += "<button " + (SAVE.bank >= cost ? "" : "disabled ") +
+          "onclick='MENU.buyCoinUp(\"" + t + "\")'>" + cost + " 🍬</button>";
+      }
+      html += "</div></div>";
+    }
+    this.open("🔧 THE WRENCH KID",
+      "“Everything can be better. For candy.” — your bank: <b>" + SAVE.bank + " / " + bagCap() + " 🍬</b>",
+      html, "LATER, WRENCH KID ➜");
+  },
+  buyPropUp(key, kind) {
+    const U = PROP_UPS[kind], lv = propUp(key, kind);
+    if (lv >= U.max) return;
+    const cost = U.cost(lv);
+    if (SAVE.bank < cost) return;
+    SAVE.bank -= cost;
+    SAVE.propUps[key] = SAVE.propUps[key] || {};
+    SAVE.propUps[key][kind] = lv + 1;
+    if (sfx.card) sfx.card();
+    persist(); updateEcon(); updateHUD();
+    this.tinker();
+  },
+  buyCoinUp(t) {
+    const u = COIN_UPS[t], lv = coinUpLvl(t);
+    if (!u || lv >= u.track.length) return;
+    const cost = coinUpCost(t);
+    if (SAVE.bank < cost) return;
+    SAVE.bank -= cost;
+    SAVE.coinUps[t] = lv + 1;
+    if (sfx.card) sfx.card();
+    persist(); updateEcon(); updateHUD();
+    this.tinker();
+  },
+
   /* --- loadout picker (board stays visible behind) --- */
   loadout(next) {
     this._loNext = next;
@@ -3724,6 +3904,22 @@ function drawNeighborhood() {
     SAVE.cat ? "✓ candy + yarn coins" : SAVE.grandma ? "❗ entry " + CFG.fees.cat + " 🍬" : "🔒 beat Grandma", "cat");
   drawHouse(cx + 250, cy + 40, "#d88a7a", "GYM BRO", SAVE.cat, SAVE.jock, "💪", clickJock,
     SAVE.jock ? "✓ candy + plate coins" : SAVE.cat ? "❗ entry " + CFG.fees.jock + " 🍬" : "🔒 beat the Cat", "jock");
+  drawWrenchKid(95, 190);
+}
+
+// The block's tinkerer — a CONSTANT map fixture on every page except the
+// tutorial playground. Click him for house + coin upgrades.
+function drawWrenchKid(x, y) {
+  ctx.save();
+  ctx.font = "36px serif"; ctx.textAlign = "center";
+  ctx.fillText("🧑‍🔧", x, y + Math.sin(G.time * 1.6) * 3);
+  ctx.font = "20px serif"; ctx.fillText("🔧", x + 28, y - 24);
+  ctx.fillStyle = "#3a2d1f"; ctx.font = "bold 13px 'Trebuchet MS', Verdana, sans-serif";
+  ctx.fillText("WRENCH KID", x, y + 22);
+  ctx.font = "11px 'Trebuchet MS', Verdana, sans-serif";
+  ctx.fillText("upgrades for candy", x, y + 37);
+  ctx.restore();
+  G.hotspots.push({ x: x - 50, y: y - 50, w: 100, h: 96, action: () => MENU.tinker() });
 }
 
 function drawHouse(x, y, color, label, unlocked, conquered, face, action, sub, propKey) {
@@ -3759,7 +3955,7 @@ function drawProduction(x, y, key) {
   if (!p) return;
   const acc  = hopperOf(key);
   const r    = hopperReady(key);
-  const prog = r.full ? 1 : clamp(acc.c / p.every, 0, 1);
+  const prog = r.full ? 1 : clamp(acc.c / (p.every * propSpeedFactor(key)), 0, 1);
   // dial: opposite corner from the conquest flag
   const dx = x - 44, dy = y - 52;
   ctx.save();
