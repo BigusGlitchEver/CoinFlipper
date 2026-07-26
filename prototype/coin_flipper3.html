@@ -89,6 +89,38 @@
   #cv{background:var(--paper); border:4px solid var(--ink); border-radius:14px; cursor:pointer;
     touch-action:none; /* the board owns its taps — no scroll/zoom hijack */ max-width:none;}
 
+  /* ---- the board column: table + the shot buttons underneath it ---- */
+  #boardcol{display:flex; flex-direction:column; gap:8px; align-items:stretch;}
+  /* The SHOT BAR. Chunky, solid, kid-game buttons — flat fills, fat dark
+     outlines, a hard offset shadow that "presses in" on tap. No gradients. */
+  #shotBar{display:none; gap:8px;}
+  #shotBar.on{display:flex;}
+  #flipBtn{
+    flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px;
+    font-family:inherit; font-weight:bold; cursor:pointer; color:#fff;
+    padding:12px 10px; border:4px solid var(--ink); border-radius:16px;
+    background:#5a9e3a;                       /* SOLID green */
+    box-shadow:0 5px 0 var(--ink); text-shadow:1px 1px 0 #0005;
+    transition:transform .08s, box-shadow .08s, background .12s;
+  }
+  #flipBtn .fbig{font-size:26px; letter-spacing:1px; line-height:1.05;}
+  #flipBtn .fsub{font-size:13px; opacity:.95;}
+  #flipBtn:active{transform:translateY(4px); box-shadow:0 1px 0 var(--ink);}
+  /* nothing placed yet → dim and unpressable, with a "tap the board" nudge */
+  #flipBtn.waiting{background:#9a958c; color:#f0ece2; cursor:default; box-shadow:0 5px 0 #0006;}
+  #flipBtn.ready{animation:flipReady .8s ease-in-out infinite;}
+  @keyframes flipReady{
+    0%,100%{background:#5a9e3a;} 50%{background:#6fbf47;}
+  }
+  #cancelBtn{
+    flex:0 0 76px; font-family:inherit; font-weight:bold; font-size:30px; color:#fff; cursor:pointer;
+    border:4px solid var(--ink); border-radius:16px; background:#b8452f;   /* SOLID red */
+    box-shadow:0 5px 0 var(--ink); text-shadow:1px 1px 0 #0005;
+    transition:transform .08s, box-shadow .08s;
+  }
+  #cancelBtn:active{transform:translateY(4px); box-shadow:0 1px 0 var(--ink);}
+  #cancelBtn:disabled{opacity:.35; cursor:default;}
+
   /* ---- income panel (map only) ---- */
   #econ{
     width:295px; background:var(--paper); border:3px solid var(--ink); border-radius:12px;
@@ -177,7 +209,7 @@
   .deckWrap{display:flex; gap:12px; overflow-x:auto; padding:14px 6px; background:#5a7a4a; border:3px solid var(--ink); border-radius:12px;}
   .cardTile{
     min-width:122px; width:122px; height:170px; border:3px solid var(--ink); border-radius:10px;
-    background:linear-gradient(160deg,#ffffff,#f0e4c8); box-shadow:3px 4px 0 #0004; padding:8px;
+    background:#fdf6e3; box-shadow:3px 4px 0 #0004; padding:8px;
     display:flex; flex-direction:column; transform:rotate(-2.5deg); flex-shrink:0;
   }
   .cardTile:nth-child(even){transform:rotate(2.5deg);}
@@ -188,14 +220,14 @@
 
   /* coin bag */
   .bagWrap{
-    background:radial-gradient(circle at 50% 30%, #9a7c55, #6f5636); border:3px solid var(--ink);
+    background:#8a6f4d; border:3px solid var(--ink);
     border-radius:40% 40% 14px 14px / 60px 60px 14px 14px; padding:18px 12px 14px;
     display:flex; flex-wrap:wrap; gap:12px; justify-content:center;
   }
   .coinTok{width:96px; text-align:center; color:#fff;}
   .coinTok .tok{
     width:64px; height:64px; margin:0 auto; border-radius:50%;
-    background:radial-gradient(circle at 35% 30%, #ffe9a8, #d9b64e); border:3px solid var(--ink);
+    background:#f2c230; border:3px solid var(--ink);
     font-size:30px; line-height:60px; position:relative;
   }
   .coinTok .cnt{position:absolute; right:-8px; bottom:-4px; background:var(--ink); color:#fff; border-radius:10px; font-size:11px; padding:1px 7px;}
@@ -221,7 +253,7 @@
   .shopSection{font-weight:bold; font-size:12px; letter-spacing:1px; opacity:.7; margin:10px 0 5px; text-align:center;}
   .shopCoinGrid{
     display:grid; grid-template-columns:repeat(4,1fr); gap:12px 8px;
-    background:radial-gradient(circle at 50% 20%, #8a6f4d, #6f5636);
+    background:#8a6f4d;
     border:3px solid var(--ink); border-radius:12px; padding:14px 10px;
   }
   .shopCoin{text-align:center; color:#fff;}
@@ -259,7 +291,7 @@
   #equipCards{display:flex; gap:7px; flex-wrap:wrap; margin-top:4px;}
   .eqCard{
     width:60px; height:80px; border:2px solid var(--ink); border-radius:7px;
-    background:linear-gradient(160deg,#ffffff,#f0e4c8); box-shadow:2px 2px 0 #0003;
+    background:#fdf6e3; box-shadow:2px 2px 0 #0003;
     display:flex; flex-direction:column; align-items:center; justify-content:center;
     font-size:11px; text-align:center; line-height:1.05; padding:2px; overflow:hidden;
   }
@@ -350,17 +382,29 @@
      a "turn sideways" screen. A browser page can't force rotation (true lock
      needs fullscreen or an installed PWA — a packaging concern), so this is the
      honest web equivalent. Desktops / tablets never see it. ---- */
-  #rotateHint{
-    position:fixed; inset:0; z-index:100; background:#c9b98f; color:var(--ink);
-    display:none; flex-direction:column; align-items:center; justify-content:center;
-    gap:16px; text-align:center; padding:28px;
-  }
-  #rotateHint .rico{ font-size:72px; animation:rotateNudge 1.8s ease-in-out infinite; }
-  #rotateHint .rmsg{ font-size:20px; font-weight:bold; line-height:1.4; }
-  #rotateHint .rsub{ font-size:13px; opacity:.75; }
-  @keyframes rotateNudge{ 0%,60%{transform:rotate(0);} 80%{transform:rotate(-90deg);} 100%{transform:rotate(-90deg);} }
-  @media (orientation:portrait) and (max-width:860px){
-    #rotateHint{ display:flex; }
+  #rotateHint{ display:none !important; }   /* portrait is now a first-class layout */
+
+  /* ---- PORTRAIT: phones held upright. The game column goes tall:
+     glance-info strip ABOVE the board, touch panels (setup/cards/coins/pocket)
+     BELOW it, everything the width of the portrait canvas. fitScreen scales
+     the whole column to the screen exactly as in landscape. ---- */
+  @media (orientation:portrait){
+    #wrap{ flex-direction:column; align-items:center; }
+    #topbar{ width:640px; }
+    #boardcol{ width:640px; }
+    #sidebar, #econ, #runcol{ width:640px; }
+    #sidebar{ flex-direction:row; flex-wrap:wrap; align-items:flex-start; gap:8px; }
+    #sidebar h1{ display:none; }               /* the title yields space on a phone */
+    #sidebar > .box, #sidebar > .chipRow, #sidebar > button{ flex:1 1 30%; }
+    #sidebar #trickWrap{ flex:0 0 auto; }
+    #runcol{ flex-direction:row; flex-wrap:wrap; }
+    #runside{ flex:1 1 100%; flex-direction:row; flex-wrap:wrap; gap:8px; }
+    #runside h2{ flex:1 1 100%; }
+    #runside > .box{ flex:1 1 45%; }
+    #vignette{ display:none; }                 /* the floor peek yields space */
+    #econ{ flex-direction:row; flex-wrap:wrap; }
+    #econ h2, #econ > .box{ flex:1 1 100%; }
+    #propList{ flex:1 1 100%; display:grid; grid-template-columns:1fr 1fr; gap:6px; }
   }
 
   /* ---- TRICK SHOT: a round RED button + streak flames + cooldown ring ---- */
@@ -368,7 +412,7 @@
   #trickBtn{
     position:relative; width:82px; height:82px; border-radius:50%;
     border:4px solid var(--ink); cursor:pointer; color:#fff; font-weight:bold;
-    background:radial-gradient(circle at 38% 30%, #ff7a68, #d8322a 68%, #b21f18);
+    background:#d8322a;                     /* SOLID red */
     box-shadow:0 4px 0 #0006, inset 0 0 0 3px #ffffff2e;
     display:flex; align-items:center; justify-content:center; text-align:center;
     text-shadow:1px 1px 0 #0007; transition:transform .08s, box-shadow .08s, filter .08s;
@@ -378,12 +422,15 @@
   #trickBtn:active{ transform:translateY(3px); box-shadow:0 1px 0 #0006, inset 0 0 0 3px #ffffff2e; }
   #trickBtn.armed{ animation:trickPulse .7s ease-in-out infinite; }
   #trickBtn.nudge{ animation:trickPulse .7s ease-in-out 6; }   /* tutorial "press me" wink */
+  /* dark until EARNED: 3 point-zone turns in a row light it up */
+  #trickBtn.dark{ filter:grayscale(.75) brightness(.6); }
+  #trickBtn.charged{ animation:trickPulse .9s ease-in-out infinite; }
   #trickBtn.onfire{
-    background:radial-gradient(circle at 38% 30%, #ffd54a, #ff7a1a 52%, #e0392b);
+    background:#ff7a1a;                     /* SOLID on-fire orange */
     animation:trickFire .5s ease-in-out infinite alternate;
   }
   #trickBtn.cooling{
-    background:radial-gradient(circle at 38% 30%, #a9c3d6, #5b7f9a 70%);
+    background:#5b7f9a;                     /* SOLID cooling blue */
     filter:grayscale(.25); cursor:default;
   }
   /* cooldown badge: a blue chip with the turns left, bottom-right of the button */
@@ -502,7 +549,18 @@
     <button id="pauseBtn" onclick="MENU.pause()">⏸ Pause / Difficulty</button>
     <button id="giveupBtn" onclick="giveUp()">🏳️ Give up (back to map)</button>
   </div>
-  <canvas id="cv" width="900" height="640"></canvas>
+  <div id="boardcol">
+    <canvas id="cv" width="900" height="640"></canvas>
+    <!-- The striker is PLACED by tapping the board; these buttons throw it or
+         wave it off. A real button (not canvas-drawn) so it always sits in the
+         same thumb-friendly spot and never covers the table. -->
+    <div id="shotBar">
+      <button id="flipBtn" onclick="doFlip()">
+        <span class="fbig">FLIP IT!</span><span class="fsub">tap the board to place your striker</span>
+      </button>
+      <button id="cancelBtn" onclick="cancelShot()">✗</button>
+    </div>
+  </div>
   <div id="econ">
     <h2>MY EMPIRE 📒</h2>
     <div class="box">
@@ -1559,8 +1617,12 @@ const G = {
   pickup: null, shopItemsBought: 0,
   chain: 1, streak: 0, streakArmed: false, consecScores: 0, chainLocked: 0, rollMult: 0,
   coins: [], popups: [], bursts: [], flights: [], launchQueue: [], shake: 0,
-  mouse: { x: 0, y: 0 }, mouseOnCanvas: false, preview: true, toolAngle: -Math.PI / 2, armedCoin: null,
-  dragging: false, dragCoin: null,   // press-hold-drag-release aiming (mouse + touch)
+  // NO aimer by default — precision is the skill. (A future card/item effect
+  // can flip G.preview on; the dev toolbox toggle still works for testing.)
+  mouse: { x: 0, y: 0 }, mouseOnCanvas: false, preview: false, toolAngle: -Math.PI / 2, armedCoin: null,
+  dragging: false, dragCoin: null,   // (legacy drag fields; touch now uses pendingShot)
+  pendingShot: null,                    // touch flow: tap places the striker, then FLIP IT
+  trickCharge: false, trickChargeStreak: 0,   // 3 scoring turns in a row light the red button
   boardKey: "",
   busy: false, actionScore: 0,
   duel: null, playerFill: 0, bossFill: 0, duelTarget: 0, bossTurnNext: false, playerRoundScore: 0,
@@ -1573,6 +1635,23 @@ const G = {
 
 /* ---------------- Helpers ---------------- */
 const B = CFG.board;
+/* PORTRAIT MODE: on a portrait viewport (phones held upright) the whole game
+   goes tall — a portrait canvas + board, with the info panel stacked above
+   the board and the setup panel below (see the orientation CSS). All board
+   logic is B-relative and zones are fraction-placed, so boards reflow
+   automatically. Decided once at startup; map pages draw inside a fixed
+   900x640 virtual space that scales to whichever canvas we have. */
+// PHONE ONLY: a coarse pointer (a finger, not a mouse) held upright. A desktop
+// window dragged tall-and-narrow keeps the normal landscape table, so the
+// computer build is untouched by portrait mode.
+const PORTRAIT = window.innerHeight > window.innerWidth &&
+                 window.matchMedia && window.matchMedia("(pointer:coarse)").matches;
+if (PORTRAIT) {
+  cv.width = 640; cv.height = 880;
+  B.w = 580; B.h = 820;              // x/y margins stay 30
+}
+const MAPW = 900, MAPH = 640;        // the virtual map-page space
+let MAPT = { s: 1, ox: 0, oy: 0 };   // current map transform (set in drawMap)
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -1736,6 +1815,8 @@ function resetFightState() {
   G.callShot = null; G.callShotHit = false; G.itemPlayedThisTurn = false;
   G.trickState = null; G.trickTarget = null; G.trickLevel = 1; G.trickStreak = 0;
   G.trickCooldown = 0; G.trickShot = null; G.trickShotHit = false; G.onFire = false;
+  G.trickCharge = false; G.trickChargeStreak = 0;   // the red button starts dark
+  G.pendingShot = null;
   G.busy = false;
 }
 function loadBoard(key) {
@@ -1820,8 +1901,9 @@ function showRunUI(inRun) {
   document.getElementById("candyBox").style.display = inRun ? "block" : "none";
   document.getElementById("chainBox").style.display = inRun ? "block" : "none";
   document.getElementById("trickWrap").style.display = inRun ? "flex" : "none";
-  if (!inRun) { G.trickState = null; G.trickTarget = null; G.onFire = false; }
+  if (!inRun) { G.trickState = null; G.trickTarget = null; G.onFire = false; G.pendingShot = null; }
   updateTrickUI();
+  updateShotBar();
   if (inRun) { updateSidebarCards(); updateCoinLoadout(); updatePocket(); }
   if (!inRun) document.getElementById("topbar").style.display = "none";
   // refresh the cursor immediately (don't wait for the next mousemove)
@@ -2352,6 +2434,7 @@ function updateFlights(dt) {
 function beginAction() {
   G.busy = true; G.actionScore = 0; hopCount = 0; G.chainLocked = G.chain;
   G.callShotHit = false;
+  G.pendingShot = null;
   const isPlayerAction = (G.mode === "floor") || (G.mode === "duel" && !G.bossTurnNext);
   // Army Man ships out with this flip: snapshot everything so the whole
   // turn can be rewound after the dust settles.
@@ -2423,6 +2506,8 @@ function finishSettle() {
   // ---- Trick Shot resolution: judged on where the flip landed (set above) ----
   const hadTrick = isPlayerAction && !!G.trickShot;
   if (isPlayerAction && G.trickShot) {
+    // using the trick SPENDS the charge, hit or miss — go earn another three
+    G.trickCharge = false; G.trickChargeStreak = 0;
     const ts = G.trickShot; G.trickShot = null;
     const t = ts.target; G.trickTarget = null;
     if (G.trickShotHit) {
@@ -2456,6 +2541,19 @@ function finishSettle() {
 
   if (isPlayerAction) {
     G.itemPlayedThisTurn = false;
+    // TRICK CHARGE: land in the point zones 3 turns in a row and the big red
+    // button lights up. A miss goes back to square one.
+    if (G.actionScore > 0) {
+      G.trickChargeStreak = (G.trickChargeStreak || 0) + 1;
+      if (!G.trickCharge && G.trickChargeStreak >= 3) {
+        G.trickCharge = true;
+        popup(boardCenter().x, B.y + 90, "🔴 TRICK SHOT READY!", "#d8322a", true);
+        if (sfx.card) sfx.card();
+      }
+    } else {
+      G.trickChargeStreak = 0;
+    }
+    updateTrickUI();
     if (G.actionScore > 0) {
       if (G.streakArmed) {
         const bonus = Math.ceil(CFG.streakPct * currentThreshold());
@@ -2517,7 +2615,7 @@ function tutorTip() {
   } else if (G.tutFlips === 2) {
     say("item", "“tap your <b>POCKET ITEMS</b> during play to be reminded what they do — and to USE them to crush your opponents. That <b>Army Man 🪖</b>? Tap him BEFORE a flip and you can take the whole turn back after. I dare you.”");
   } else if (G.tutFlips >= 3) {
-    if (say("red", "“made a few shots now, huh? See the <b>BIG RED BUTTON</b>? Trick Shot. No aimer, pure skill, big candy. Press it… unless you're chicken. 🐔”")) {
+    if (say("red", "“see the <b>BIG RED BUTTON</b>? It only lights up after you hit the <b>point zones 3 turns in a row</b>. Light it, press it, tap where you'll land — pure skill, big candy. Unless you're chicken. 🐔”")) {
       const b = document.getElementById("trickBtn");
       if (b) { b.classList.add("nudge"); setTimeout(() => b.classList.remove("nudge"), 4200); }
     }
@@ -3082,7 +3180,7 @@ const MENU = {
       const left = st.coins[t];
       const afford = G.runCandy >= price && left > 0;
       html += "<div class='shopCoin'" + (left <= 0 ? " style='opacity:.45'" : "") + ">" +
-        "<div class='scoin' style='background:radial-gradient(circle at 35% 30%, #fff9, " + TYPES[t].color + ")'>" + TYPES[t].icon + "</div>" +
+        "<div class='scoin' style='background:" + TYPES[t].color + "'>" + TYPES[t].icon + "</div>" +
         "<div class='scname'>" + TYPES[t].name + "</div>" +
         "<div class='scown'>" + (left > 0 ? "×" + left + " left · own " + (SAVE.coinInv[t] || 0) : "SOLD OUT") + "</div>" +
         "<div class='scprice'>" + price + " 🍬</div>" +
@@ -3510,7 +3608,7 @@ function updateCoinLoadout() {
     }
     if (c.wear > prevWear) popCid = c.id;
     G._loadoutWear[c.id] = c.wear;
-    html += "<div class='ldCoin' data-cid='" + c.id + "' data-tip=\"" + tip + " (" + rem + "/" + c.bp + " durability)\" title=\"" + tip + " (" + rem + "/" + c.bp + " durability)\"><div class='lc' style='background:radial-gradient(circle at 35% 30%,#fff9," + T.color + ")'>" + T.icon + "</div>" +
+    html += "<div class='ldCoin' data-cid='" + c.id + "' data-tip=\"" + tip + " (" + rem + "/" + c.bp + " durability)\" title=\"" + tip + " (" + rem + "/" + c.bp + " durability)\"><div class='lc' style='background:" + T.color + "'>" + T.icon + "</div>" +
       "<div class='lp'>" + pips + "</div></div>";
   }
   if (!html) html = "<div style='font-size:10px;opacity:.6'>just basic coins 🪙</div>";
@@ -3631,6 +3729,11 @@ function armTrick() {
   if (G.trickState) { cancelTrick(); log("Trick shot called off."); return; }
   if (!trickReady()) return;
   if (G.trickCooldown > 0) { log("🎪 Trick shot is cooling down — take a normal turn first."); return; }
+  // the red button must be EARNED: 3 point-zone turns in a row charge it
+  if (!G.trickCharge) {
+    log("🔴 The big red button is dark. Land in the <b>point zones 3 turns in a row</b> to light it (" + (G.trickChargeStreak || 0) + "/3).");
+    return;
+  }
   G.trickLevel = Math.min(3, G.trickStreak + 1);
   G.trickState = "place";
   G.trickTarget = null;
@@ -3663,11 +3766,15 @@ function updateTrickUI() {
   b.classList.toggle("armed", !!G.trickState);
   b.classList.toggle("cooling", cooling);
   b.classList.toggle("onfire", !!G.onFire);
+  // dark until EARNED (3 zone turns in a row); pulses the moment it lights
+  b.classList.toggle("dark", !G.trickCharge && !G.trickState && !cooling);
+  b.classList.toggle("charged", !!G.trickCharge && !G.trickState);
 
   // Button face: always "Trick Shot!", except a short prompt while arming.
   const label = document.getElementById("trickLabel");
   if (G.trickState === "place")     label.textContent = "Tap a spot!";
   else if (G.trickState === "aim")  label.textContent = "Now flip!";
+  else if (!G.trickCharge)          label.textContent = "Zones " + Math.min(G.trickChargeStreak || 0, 3) + "/3";
   else                              label.textContent = "Trick Shot!";
 
   // Cooldown badge (turns left) shows right on the button after a miss.
@@ -3813,6 +3920,7 @@ function updateHUD() {
   }
   document.getElementById("streakmsg").textContent = G.streakArmed ? "BONUS READY!" : "";
   if (G.mode === "floor" || G.mode === "duel") { updateSidebarCards(); updateCoinLoadout(); updatePocket(); }
+  updateShotBar();
 }
 function updateBars() {
   const t = Math.max(1, G.duelTarget);
@@ -3864,18 +3972,74 @@ function canGrab() {
   return (G.mode === "floor" || G.mode === "duel") && !G.busy &&
          !(G.mode === "duel" && G.bossTurnNext) && !anyOverlayOpen();
 }
-// Touch / pen only: grab the coin under the finger and start aiming.
+// TOUCH: tap-then-confirm. First tap PLACES the striker (on a coin's edge or
+// wherever you like); ✓ / ✗ buttons appear — accept fires the flip from that
+// exact contact point, reject clears it. Tapping somewhere else just re-places
+// the striker. No aimer, no dragging: precision is the skill.
 cv.addEventListener("pointerdown", e => {
   lastPointerType = e.pointerType;
   if (e.pointerType === "mouse") return;      // desktop keeps hover + click, unchanged
   const p = pointerCanvasPos(e);
-  G.mouse.x = p.x; G.mouse.y = p.y; G.mouseOnCanvas = true;
-  if (G.mode === "map") return;               // the map fires hotspots on the (synth) click
+  if (G.mode === "map") { G.mouse.x = p.x; G.mouse.y = p.y; return; }  // map uses the synth click
   if (!canGrab()) return;
+  G.mouse.x = p.x; G.mouse.y = p.y; G.mouseOnCanvas = true;
   if (trickBoardPress()) { e.preventDefault(); return; }   // trick: drop the target ring
   const c = hoverCoin();
-  if (c) { G.dragging = true; G.dragCoin = c; G.armedCoin = c; e.preventDefault(); }
+  if (c) {
+    G.pendingShot = { coin: c, x: p.x, y: p.y };
+    G.armedCoin = c;
+  } else {
+    // tapped bare table — keep whatever was placed, just say why nothing armed
+    if (!G.pendingShot) log("Tap ON a coin (or its edge) to place your striker there.");
+  }
+  updateShotBar();
+  e.preventDefault();
 });
+
+/* ---- The shot buttons: place the striker, then FLIP IT (or wave it off) ----
+   Wired to real HTML buttons under the board so they're always in the same
+   thumb spot and never cover the table. doFlip is the accept. */
+function updateShotBar() {
+  const bar = document.getElementById("shotBar");
+  const fb = document.getElementById("flipBtn");
+  const cb = document.getElementById("cancelBtn");
+  if (!bar || !fb || !cb) return;
+  // the bar only exists during a run, and only for touch play
+  const show = (G.mode === "floor" || G.mode === "duel") && lastPointerType !== "mouse";
+  bar.classList.toggle("on", show);
+  if (!show) return;
+  const ready = !!G.pendingShot && canGrab();
+  fb.classList.toggle("waiting", !ready);
+  fb.classList.toggle("ready", ready);
+  cb.disabled = !ready;
+  fb.querySelector(".fbig").textContent = ready ? "FLIP IT!" : "PLACE STRIKER";
+  fb.querySelector(".fsub").textContent = ready
+    ? "throw " + TYPES[G.pendingShot.coin.type].name + " " + TYPES[G.pendingShot.coin.type].icon
+    : "tap the board to place your striker";
+}
+function doFlip() {
+  const ps = G.pendingShot;
+  if (!ps) { log("Tap a coin on the board first — that places your striker."); return; }
+  G.pendingShot = null;
+  updateShotBar();
+  if (!canGrab()) return;
+  const c = ps.coin;
+  if (c.broken || c.gone || inFlight(c)) return;
+  if (G.trickState === "aim" && G.trickTarget) {     // trick: this flip is judged on landing
+    G.trickShot = { target: G.trickTarget, level: G.trickLevel };
+    G.trickShotHit = false; G.trickState = null; updateTrickUI();
+  }
+  const a = aimInfo(c, { x: ps.x, y: ps.y });        // aim from the EXACT tap point
+  beginAction();
+  enqueueLaunch(c, a.dir, a.distTotal, a.arc, 0, true);
+  processQueue();
+}
+function cancelShot() {
+  if (!G.pendingShot) return;
+  G.pendingShot = null;
+  updateShotBar();
+  log("Shot waved off ✋ — tap anywhere to place the striker again.");
+}
 // While a finger drags, keep aiming even if it leaves the board (pull for a long shot).
 window.addEventListener("pointermove", e => {
   if (!G.dragging) return;
@@ -3997,20 +4161,33 @@ function cycleArmed(dir) {
   G.armedCoin = list[i];
 }
 function hotspotAt(p) {
+  // hotspots live in the 900x640 virtual map space — undo the map transform
+  const vx = (p.x - MAPT.ox) / MAPT.s, vy = (p.y - MAPT.oy) / MAPT.s;
   for (const h of G.hotspots) {
-    if (p.x >= h.x && p.x <= h.x + h.w && p.y >= h.y && p.y <= h.y + h.h) return h;
+    if (vx >= h.x && vx <= h.x + h.w && vy >= h.y && vy <= h.y + h.h) return h;
   }
   return null;
 }
 
-/* ---------------- Map rendering ---------------- */
+/* ---------------- Map rendering ----------------
+   Map pages are authored in a fixed 900x640 VIRTUAL space and uniformly
+   scaled/centred onto whatever canvas we actually have (landscape or
+   portrait). Hotspots are pushed in virtual coords; hotspotAt() inverse-
+   transforms the tap, so input math stays honest. */
 function drawMap() {
   G.hotspots = [];
+  // letterbox fill + the uniform virtual-space transform
+  MAPT.s  = Math.min(cv.width / MAPW, cv.height / MAPH);
+  MAPT.ox = (cv.width - MAPW * MAPT.s) / 2;
+  MAPT.oy = (cv.height - MAPH * MAPT.s) / 2;
+  ctx.fillStyle = "#c9b98f"; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.save();
+  ctx.translate(MAPT.ox, MAPT.oy); ctx.scale(MAPT.s, MAPT.s);
   ctx.save();
   if (G.pageFlipT >= 0) {
     const t = G.pageFlipT;
     const s = Math.abs(Math.cos(t * Math.PI));
-    ctx.translate(cv.width / 2, 0); ctx.scale(Math.max(s, 0.02), 1); ctx.translate(-cv.width / 2, 0);
+    ctx.translate(MAPW / 2, 0); ctx.scale(Math.max(s, 0.02), 1); ctx.translate(-MAPW / 2, 0);
   }
   const showPage = (G.pageFlipT >= 0 && G.pageFlipT >= 0.5) ? G.pageFlipTarget : G.mapPage;
   if (showPage === 0) drawPlayground();
@@ -4021,18 +4198,19 @@ function drawMap() {
   if (G.pageFlipT < 0) {
     if (showPage === 0) {
       drawPageCorner("right", "NEXT ➤");
-      G.hotspots.push({ x: cv.width - 90, y: cv.height - 90, w: 80, h: 80, action: () => flipPage(1) });
+      G.hotspots.push({ x: MAPW - 90, y: MAPH - 90, w: 80, h: 80, action: () => flipPage(1) });
     } else if (showPage === 1) {
       drawPageCorner("left", "◀ BACK");
-      G.hotspots.push({ x: 10, y: cv.height - 90, w: 80, h: 80, action: () => flipPage(0) });
+      G.hotspots.push({ x: 10, y: MAPH - 90, w: 80, h: 80, action: () => flipPage(0) });
       drawPageCorner("right", SAVE.street2 ? "NEXT ➤" : "🔒 " + CFG.street2Toll + "🍬");
-      G.hotspots.push({ x: cv.width - 90, y: cv.height - 90, w: 80, h: 80, action: tryStreet2 });
+      G.hotspots.push({ x: MAPW - 90, y: MAPH - 90, w: 80, h: 80, action: tryStreet2 });
     } else {
       drawPageCorner("left", "◀ BACK");
-      G.hotspots.push({ x: 10, y: cv.height - 90, w: 80, h: 80, action: () => flipPage(1) });
+      G.hotspots.push({ x: 10, y: MAPH - 90, w: 80, h: 80, action: () => flipPage(1) });
     }
     if (G.shopEvent) drawBikeEvent();
   }
+  ctx.restore();   // leave the virtual map space
 }
 
 // The plank-fence gate to MAPLE STREET: buy the section once, then it's yours.
@@ -4079,29 +4257,29 @@ function drawPageCorner(side, label) {
   ctx.strokeStyle = "#3a2d1f"; ctx.lineWidth = 2.5;
   ctx.beginPath();
   if (side === "right") {
-    ctx.moveTo(cv.width - 12, cv.height - 86);
-    ctx.lineTo(cv.width - 12, cv.height - 12);
-    ctx.lineTo(cv.width - 86, cv.height - 12);
+    ctx.moveTo(MAPW - 12, MAPH - 86);
+    ctx.lineTo(MAPW - 12, MAPH - 12);
+    ctx.lineTo(MAPW - 86, MAPH - 12);
   } else {
-    ctx.moveTo(12, cv.height - 86);
-    ctx.lineTo(12, cv.height - 12);
-    ctx.lineTo(86, cv.height - 12);
+    ctx.moveTo(12, MAPH - 86);
+    ctx.lineTo(12, MAPH - 12);
+    ctx.lineTo(86, MAPH - 12);
   }
   ctx.closePath(); ctx.fill(); ctx.stroke();
   ctx.fillStyle = "#3a2d1f"; ctx.font = "bold 11px 'Trebuchet MS', Verdana, sans-serif"; ctx.textAlign = "center";
-  ctx.fillText(label, side === "right" ? cv.width - 40 : 40, cv.height - 34);
+  ctx.fillText(label, side === "right" ? MAPW - 40 : 40, MAPH - 34);
   ctx.restore();
 }
 
 function drawPlayground() {
-  ctx.fillStyle = "#a9c98a"; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.fillStyle = "#a9c98a"; ctx.fillRect(0, 0, MAPW, MAPH);
   ctx.fillStyle = "#b8d49a";
-  for (let i = 0; i < 30; i++) { const x = (i * 173) % cv.width, y = (i * 97) % cv.height; ctx.fillRect(x, y, 26, 8); }
+  for (let i = 0; i < 30; i++) { const x = (i * 173) % MAPW, y = (i * 97) % MAPH; ctx.fillRect(x, y, 26, 8); }
   ctx.font = "40px serif"; ctx.textAlign = "left"; ctx.fillText("☀️", 26, 60);
   ctx.fillStyle = "#3a2d1f"; ctx.font = "bold 30px 'Trebuchet MS', Verdana, sans-serif"; ctx.textAlign = "center";
-  ctx.fillText("THE PLAYGROUND", cv.width / 2, 52);
+  ctx.fillText("THE PLAYGROUND", MAPW / 2, 52);
   ctx.font = "13px 'Trebuchet MS', Verdana, sans-serif";
-  ctx.fillText(SAVE.pgBoss ? "conquered! it works for YOU now" : "chapter 1 — the tutorial turf", cv.width / 2, 74);
+  ctx.fillText(SAVE.pgBoss ? "conquered! it works for YOU now" : "chapter 1 — the tutorial turf", MAPW / 2, 74);
 
   const sx = 235, sy = 330;
   ctx.strokeStyle = "#7a5a3a"; ctx.lineWidth = 7;
@@ -4160,19 +4338,19 @@ function drawPlayground() {
 }
 
 function drawNeighborhood() {
-  ctx.fillStyle = "#b5cf96"; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.fillStyle = "#b5cf96"; ctx.fillRect(0, 0, MAPW, MAPH);
   ctx.fillStyle = "#3a2d1f"; ctx.font = "bold 30px 'Trebuchet MS', Verdana, sans-serif"; ctx.textAlign = "center";
-  ctx.fillText("THE NEIGHBORHOOD", cv.width / 2, 52);
+  ctx.fillText("THE NEIGHBORHOOD", MAPW / 2, 52);
   ctx.font = "13px 'Trebuchet MS', Verdana, sans-serif";
-  ctx.fillText("chapter 2 — the cul-de-sac · porch kids charge entry until you win", cv.width / 2, 74);
+  ctx.fillText("chapter 2 — the cul-de-sac · porch kids charge entry until you win", MAPW / 2, 74);
 
-  const cx = cv.width / 2, cy = 370;
+  const cx = MAPW / 2, cy = 370;
   ctx.fillStyle = "#9a958c";
   ctx.fillRect(cx - 40, cy + 80, 80, 210);
   ctx.beginPath(); ctx.arc(cx, cy, 120, 0, 7); ctx.fill();
   ctx.strokeStyle = "#fff8"; ctx.lineWidth = 3; ctx.setLineDash([14, 12]);
   ctx.beginPath(); ctx.arc(cx, cy, 78, 0, 7); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(cx, cy + 120); ctx.lineTo(cx, cv.height); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx, cy + 120); ctx.lineTo(cx, MAPH); ctx.stroke();
   ctx.setLineDash([]);
   ctx.fillStyle = "#7ea86a"; ctx.beginPath(); ctx.arc(cx, cy, 42, 0, 7); ctx.fill();
   ctx.strokeStyle = "#3a2d1f"; ctx.lineWidth = 2; ctx.stroke();
@@ -4190,17 +4368,17 @@ function drawNeighborhood() {
 /* Map page 3 — MAPLE STREET: the big kids' block. Lemonade stand, Biscuit's
    yard, and the twins' treehouse at the end of the road. */
 function drawStreet2() {
-  ctx.fillStyle = "#c2cf9e"; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.fillStyle = "#c2cf9e"; ctx.fillRect(0, 0, MAPW, MAPH);
   ctx.fillStyle = "#3a2d1f"; ctx.font = "bold 30px 'Trebuchet MS', Verdana, sans-serif"; ctx.textAlign = "center";
-  ctx.fillText("MAPLE STREET", cv.width / 2, 52);
+  ctx.fillText("MAPLE STREET", MAPW / 2, 52);
   ctx.font = "13px 'Trebuchet MS', Verdana, sans-serif";
-  ctx.fillText("chapter 3 — the big kids' block · you paid the toll, now take the street", cv.width / 2, 74);
+  ctx.fillText("chapter 3 — the big kids' block · you paid the toll, now take the street", MAPW / 2, 74);
 
   // the street itself: a long road with maple trees
   ctx.fillStyle = "#9a958c";
-  ctx.fillRect(0, 340, cv.width, 90);
+  ctx.fillRect(0, 340, MAPW, 90);
   ctx.strokeStyle = "#fff8"; ctx.lineWidth = 3; ctx.setLineDash([16, 14]);
-  ctx.beginPath(); ctx.moveTo(0, 385); ctx.lineTo(cv.width, 385); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0, 385); ctx.lineTo(MAPW, 385); ctx.stroke();
   ctx.setLineDash([]);
   ctx.font = "26px serif";
   for (let i = 0; i < 5; i++) ctx.fillText("🍁", 90 + i * 180, 320 + (i % 2) * 8);
@@ -4524,8 +4702,8 @@ function drawCoin(c, i, hov) {
   // emoji with one thin circle marking the clickable radius. Identity lives in
   // the image itself; durability lives in the crack; golden gets its shine.
   const valColors = ["#3a2d1f", "#8756b8", "#b8452f"];
-  // grabbed coin (touch drag): glow + grow under the finger
-  if (G.dragCoin === c) {
+  // the engaged coin (placed striker / desktop drag): glow + grow
+  if (G.dragCoin === c || (G.pendingShot && G.pendingShot.coin === c)) {
     ctx.scale(1.16, 1.16);
     ctx.beginPath(); ctx.arc(0, 0, c.r * 1.45, 0, 7);
     ctx.fillStyle = "rgba(242,209,92,.30)"; ctx.fill();
@@ -4621,8 +4799,37 @@ function drawCoin(c, i, hov) {
    aiming lives behind the dev preview toggle. */
 function drawTool() {
   if (G.mode === "map") return;
-  if (!G.mouseOnCanvas) return; // the striker follows the cursor across the whole canvas, board edge included
   const active = (!G.busy && !(G.mode === "duel" && G.bossTurnNext));
+
+  // TOUCH: draw the PLACED striker where the player tapped. Accepting the shot
+  // is the real FLIP IT button under the board (see #shotBar / doFlip).
+  if (lastPointerType !== "mouse") {
+    const ps = active ? G.pendingShot : null;
+    if (!ps) return;
+    // pop-vs-drive glow on the engaged coin, read from the tap point
+    drawZoneGlow(ps.coin, aimInfo(ps.coin, ps).zone);
+    // a dashed "aim line" from the striker through the coin shows the DIRECTION
+    // the coin will travel (not the distance — that's still the player's read).
+    const ang = Math.atan2(ps.coin.y - ps.y, ps.coin.x - ps.x);
+    ctx.save();
+    ctx.setLineDash([9, 8]); ctx.lineWidth = 3; ctx.strokeStyle = "rgba(58,45,31,.55)";
+    ctx.beginPath();
+    ctx.moveTo(ps.coin.x, ps.coin.y);
+    ctx.lineTo(ps.coin.x + Math.cos(ang) * 70, ps.coin.y + Math.sin(ang) * 70);
+    ctx.stroke();
+    ctx.restore();
+    // the striker disc itself — sits exactly where the finger landed
+    const pulse = 1 + 0.05 * Math.sin(G.time * 7);
+    ctx.beginPath(); ctx.arc(ps.x, ps.y, CFG.toolRadius * pulse, 0, 7);
+    ctx.fillStyle = "#5b6f9c"; ctx.fill();
+    ctx.lineWidth = 4; ctx.strokeStyle = "#2a2f3f"; ctx.stroke();
+    ctx.beginPath(); ctx.arc(ps.x, ps.y, CFG.toolRadius * 0.34, 0, 7);
+    ctx.fillStyle = "#fff8e8"; ctx.fill();
+    return;
+  }
+
+  // DESKTOP: hover striker, unchanged
+  if (!G.mouseOnCanvas) return;
   const list = active ? overlapList() : [];
   const arm = active ? hoverCoin() : null;
   // striker covering 2+ coins → calm dashed ring on the pick + [A][D] keycaps
@@ -4630,21 +4837,6 @@ function drawTool() {
   // glow tells you which zone your press is in: the coin's MIDDLE lights up warm
   // for an inner "pop", the OUTER EDGE lights cool-blue for an outer "drive".
   if (arm) drawZoneGlow(arm, aimInfo(arm, G.mouse).zone);
-  // dragging into the bail-out zone → big clear "release to cancel" banner
-  if (G.dragging && lastPointerType !== "mouse" && inCancelZone(G.mouse)) {
-    const bx2 = boardCenter().x;
-    ctx.save();
-    ctx.fillStyle = "rgba(58,45,31,.88)";
-    ctx.fillRect(bx2 - 190, B.y + 16, 380, 46);
-    ctx.strokeStyle = "#fff8e8"; ctx.lineWidth = 2; ctx.strokeRect(bx2 - 190, B.y + 16, 380, 46);
-    ctx.fillStyle = "#fff8e8"; ctx.font = "bold 22px 'Trebuchet MS', Verdana, sans-serif"; ctx.textAlign = "center";
-    ctx.fillText("✋ RELEASE TO CANCEL", bx2, B.y + 47);
-    ctx.restore();
-  }
-  // ON TOUCH THE FINGER IS THE STRIKER — no disc on screen. The glow, armed
-  // marks, and the grabbed coin's own grow/glow carry all the feedback.
-  if (lastPointerType !== "mouse") return;
-  // the striker itself (desktop only): one solid colour disc on the cursor
   const r = CFG.toolRadius;
   ctx.beginPath(); ctx.arc(G.mouse.x, G.mouse.y, r, 0, 7);
   ctx.fillStyle = "#5b6f9c"; ctx.fill();

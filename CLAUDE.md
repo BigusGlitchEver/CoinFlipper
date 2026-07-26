@@ -235,7 +235,26 @@ Orientation (all in the one file — search these function names):
   phases, staged Tommy chatter). `linger`/`RESULT_LINGER` — outcome screens
   wait so the board is seen; the 👀 peek button hides any message card.
 - Coins render as bold icons in a thin click circle (`drawCoin`) — no filled
-  discs; the striker disc never draws on touch (the finger is the striker).
+  discs.
+- **Touch shot flow** (`#shotBar` / `doFlip` / `cancelShot` / `updateShotBar`):
+  tapping the board PLACES a striker disc at the tap point (drawn by
+  `drawTool`, with a short dashed direction line); the real HTML **FLIP IT!**
+  button under the board accepts the shot and **✗** waves it off. Never
+  canvas-drawn confirm buttons — they must stay in a fixed thumb spot.
+  `G.preview` (the aimer) defaults to **off**; only a card/item effect or the
+  dev toggle turns it on.
+- **Trick Shot must be EARNED**: `G.trickCharge` lights the big red button only
+  after 3 scoring turns in a row (`G.trickChargeStreak`, set in `finishSettle`);
+  using it spends the charge. Dark + "Zones n/3" until then.
+- **PORTRAIT** (`const PORTRAIT`): phone-only (tall viewport AND
+  `pointer:coarse`) — canvas becomes 640×880 with a tall board, panels reflow
+  via the `@media (orientation:portrait)` block. Desktop is untouched. Map
+  pages are authored in a fixed 900×640 virtual space (`MAPW/MAPH/MAPT`) and
+  letterboxed onto whatever canvas exists; `hotspotAt` inverse-transforms taps.
+- **Style rule: no cursive fonts, no gradient buttons.** Body font is the
+  blocky rounded stack; every button is a flat solid fill with a fat dark
+  outline and a hard offset shadow. Candy-stripe *patterns* on progress bars
+  and the shop awning are intentional decoration, not gradients.
 - `CFG` (top of the script) — all tuning numbers. `SAVE` persists to
   localStorage key `coinflipper_save` (`bagLevel` = candy-bag size).
 
